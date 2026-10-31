@@ -1,0 +1,93 @@
+# JTBD 理论说明：为什么定位模块用"任务"而不是"人群画像"
+
+日期：2026-10-30
+适用：`skills/writing-seo-articles/SKILL.md` 定位模块第四步、brief 读者节
+性质：理论解释，给维护 skill 的人读。skill 文件里只有规则，规则的来历在这里。
+
+## 一句话
+
+JTBD（Jobs to be Done，待完成的任务）认为，人不是因为"自己是谁"去搜索和购买，而是因为"手头有一件事要办成"。读者搜一个关键词，是在雇一篇文章来帮自己完成这件事。文章写得好不好，看它有没有让这件事往前走。
+
+## 为什么用它定读者
+
+人群画像（persona）回答"读者是谁"：35 岁、厂务经理、年收入多少。这些信息不能推出读者此刻要什么。同一个厂务经理，车间返潮时搜选型，设备报警时搜排查，两次搜索的内容需求完全不同。
+
+任务回答"读者此刻要办成什么"。它直接决定文章该答什么、不该答什么、读完该去哪。所以定位模块用任务定内容，角色只决定讲多深。
+
+## 三个流派，我们各取一部分
+
+JTBD 有三个主要流派，侧重不同。
+
+| 流派 | 代表 | 核心工具 | 我们采用的部分 |
+|---|---|---|---|
+| 哈佛商学院 | Clayton Christensen，《Competing Against Luck》 | 任务的功能、情感、社会三个维度；"雇用"和"解雇"产品的比喻 | 读者在"雇"文章这个视角 |
+| Re-Wired Group | Bob Moesta、Chris Spiek | 进步四力；换用访谈（switch interview） | 四力里的习惯和焦虑两项，落为 brief 的"现在的做法"和"顾虑" |
+| Intercom / Klement | Alan Klement，《Designing features using Job Stories》 | 任务故事（job story）三段句式 | 任务一句话的格式 |
+| Strategyn | Tony Ulwick，ODI（Outcome-Driven Innovation） | 期望结果语句，固定四段，按重要性和满意度打分 | 没有采用，见下文 |
+
+## 任务一句话：当、想、好让
+
+Klement 提出的任务故事句式是：
+
+> When <situation>, I want to <motivation>, so I can <expected outcome>.
+
+我们翻成：当 <情境> 时，我想 <动作>，好让我 <结果>。
+
+三段各有用处。情境决定文章开头要承接什么场景。动作决定文章的主体内容。结果决定读完后的下一步动作，也就是 brief 里"下一步动作"字段要引到的页面。
+
+Klement 用这个句式替代用户故事（"作为一个 X，我想要 Y"），理由是用户故事把角色放在前面，角色推不出因果；任务故事把情境放在前面，情境能推出因果。这个理由同样适用于 SEO 文章：搜索词里带的修饰词就是情境。
+
+## 进步四力：我们只用了两力
+
+Moesta 和 Spiek 的进步四力描述一个人为什么换用新方案。推力（现状的不满）和拉力（新方案的吸引）推动换用，焦虑（对新方案的担心）和习惯（对现状的依赖）阻止换用。推力加拉力大于焦虑加习惯，人才会行动。
+
+对一篇文章来说，推力已经由搜索行为本身证明了，拉力由核心立场和聚焦点提供。文章最容易漏掉的是另外两力：
+
+- 习惯：读者今天怎么凑合解决。文章不比这个做法强，读者看完照旧。brief 字段"现在的做法"。
+- 焦虑：读者怕什么。不逐条消除，读者不会行动。brief 字段"顾虑"。
+
+检查与冻结模块的"任务完成"评分项，就是对照这两个字段打分。
+
+## 为什么不用 Ulwick 的期望结果语句
+
+Ulwick 的 ODI 把一个任务拆成 50 到 150 条期望结果语句。每条固定写成"方向、指标、对象、情境"四段。例如 `minimize the time it takes to verify the seasoning is cured`。然后让客户按重要性和满意度打分，找出"重要但不满意"的结果。
+
+这是产品创新的方法，一个任务要做一轮定量调研。一篇文章没有这个预算，也没有打分的样本。我们用的替代品是必答需求面模块：PAA、相关搜索和扩词的搜索量，就是读者用搜索行为给"期望结果"投的票；突破口模块的覆盖矩阵，就是"满意度"的粗略版。两者相乘得到聚焦点，和 ODI 的"重要但不满意"是同一个逻辑，精度低一个量级，成本低两个量级。
+
+## 情境和结果从哪里找
+
+SERP 数据里本来就有任务的碎片：
+
+- 相关搜索的修饰词多是情境或人群限定：in summer、for work、plus size、for small office。
+- PAA 的问句多是任务卡住的那一刻：how to wear linen pants and not look frumpy 里，not look frumpy 是结果，frumpy 是焦虑。
+- 买家画像和客服常听到的问题，补 SERP 里看不到的焦虑和习惯。
+
+定位模块第四步按这个顺序找。找不到出处的情境或结果，不写进任务句。
+
+## 一个完整例子
+
+关键词：industrial dehumidifier sizing。
+
+- 任务：当车间夏天返潮、产品发霉时，我想算出该买多大容量的除湿机，好让我一次买对、不返工也不多花电费。
+- 现在的做法：按供应商报价单里最贵的那档买。
+- 顾虑：买小了没用，买大了费电。
+- 原话问题："我这个车间到底要多少升每天的？"
+- 角色：厂务经理要结论表，工程师要计算公式。内容一样，深度不同。
+
+这篇文章的下一步动作应该引到选型工具或容量对照页，因为那是"结果"落地的地方。
+
+## 常见误用
+
+- 把任务写成关键词的改写。"我想了解除湿机选型"不是任务，没有情境也没有结果。
+- 把角色写进任务句。"作为厂务经理，我想……"是用户故事，不是任务故事。
+- 一篇文章写两个任务。两个任务说明关键词意图混合，回定位模块的混合意图规则选一个。
+- 顾虑写成功能缺点。顾虑是读者的话，"怕买大了费电"，不是"产品能耗高"。
+
+## 出处
+
+- Alan Klement，Designing features using Job Stories，Intercom 博客，2013。转载：https://www.plushcap.com/content/intercom/blog/intercom-using-job-stories-design-features-ui-ux
+- Alan Klement，Replacing The User Story With The Job Story，2013。摘要：https://populiweb.com/blog/2013/09/alan-klement-replacing-the-user-story-with-the-job-story/
+- Bob Moesta、Chris Spiek，进步四力。https://jobstobedone.org/radio/pull-and-anxiety/ 、 https://jobstobedone.org/radio/forces-friday-habit-of-the-present/
+- Bob Moesta，Demand-Side Sales 101，2020。
+- Clayton Christensen 等，Competing Against Luck，2016。
+- Tony Ulwick，Jobs to be Done: Theory to Practice，2016。期望结果语句格式说明：https://productlessonsravi.substack.com/p/why-i-havent-found-a-more-accurate

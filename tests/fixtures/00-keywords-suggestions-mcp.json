@@ -1,0 +1,5 @@
+{"status_code":20000,"total_count":2,
+ "items":[
+  {"keyword":"linen pants","keyword_info":{"search_volume":1000},"search_intent_info":{"main_intent":"commercial"}},
+  {"keyword":"linen pants men","keyword_info":{"search_volume":500},"search_intent_info":{"main_intent":"commercial"}}
+ ]}

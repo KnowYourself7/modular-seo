@@ -1,0 +1,9 @@
+# 密钥、本机文件、编辑器工作区、虚拟环境和缓存，不进仓库
+.env
+.DS_Store
+.obsidian/
+.venv/
+__pycache__/
+
+# 文章产物是使用者的工作区，不进仓库（CLAUDE.md）
+articles/

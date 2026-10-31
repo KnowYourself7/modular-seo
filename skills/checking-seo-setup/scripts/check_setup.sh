@@ -1,0 +1,197 @@
+#!/usr/bin/env bash
+# 开工前检查：环境（密钥、工具、脚本、子代理定义）和客户卡（三张在不在、必填字段、待补计数）。
+# 只检查不生成。运行 --help 看用法、检查项和退出码。
+
+set -uo pipefail
+
+usage() {
+  cat <<'USAGE'
+用法：
+  check_setup.sh --client-dir <客户目录> [--out <检查单.md>] [-h|--help]
+
+检查项：
+  环境（每次新会话重跑）
+    DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD   无 → 缺失，没有降级，停，先 export
+    FIRECRAWL_API_KEY                         无 → 缺失，没有降级，停，先 export
+    jq、curl                                  无 → 缺失，没有降级，停
+    fetch_serp.sh / fetch_keywords.sh / fetch_competitor.sh 跑 -h 退出 0 → 通过，否则缺失，停
+    子代理定义 agents/competitor-reader.md、draft-reviewer.md  仓库里有 → 通过；~/.claude/agents/ 没装 → WARN，派 general-purpose 时把定义当任务文本
+  客户卡（一客户一次）
+    作者卡.md、语气卡.md、客户事实卡.md 文件存在      缺一张 → 缺失，没有降级，停
+    作者卡：署名、职务 非空且不是"待补"             否则缺失，停
+    作者卡：作者页 URL                              "待补" → WARN（评分单"署名指向作者页"会吃 WARN）
+    客户事实卡：有客户域名（形如 xxx.com）           无 → 缺失，降级：问用户
+    客户事实卡："可引流页面"节至少一个 URL           无 → 缺失，降级：定位卡"下一步动作"记待补
+    语气卡：有"禁用表达"节                          无 → 缺失，降级：只用默认语气
+    每张卡"待补"计数                                 信息行
+
+输出：stdout 一份 Markdown 检查单（首行带日期），--out 时同时写文件。
+  结果列取值：通过 / 缺失 / WARN / 信息。"没有时怎么办"列写降级路径或"停"。
+
+退出码：
+  0  全部通过（WARN 和信息不算）
+  1  有缺失，但都有降级路径
+  2  参数错误
+  3  有没有降级路径的缺失（密钥、jq、curl、脚本、客户卡文件、署名或职务）
+USAGE
+}
+
+client_dir=""
+out_file=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --client-dir) client_dir="$2"; shift 2 ;;
+    --out) out_file="$2"; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "未知参数：$1" >&2; exit 2 ;;
+  esac
+done
+if [[ -z "$client_dir" ]]; then
+  usage >&2
+  exit 2
+fi
+
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+repo_root=$(cd "$script_dir/../../.." && pwd)
+writing_scripts="$repo_root/skills/writing-seo-articles/scripts"
+agents_dir="$repo_root/agents"
+
+env_rows=()
+card_rows=()
+has_missing=0
+has_blocking=0
+
+# add_row <表> <项> <结果> <没有时怎么办> [block]
+add_row() {
+  local table="$1" item="$2" result="$3" note="$4" block="${5:-}"
+  local line="| $item | $result | $note |"
+  if [[ "$table" == env ]]; then env_rows+=("$line"); else card_rows+=("$line"); fi
+  if [[ "$result" == "缺失" ]]; then
+    has_missing=1
+    [[ "$block" == block ]] && has_blocking=1
+  fi
+}
+
+# ---------- 环境 ----------
+if [[ -n "${DATAFORSEO_LOGIN:-}" && -n "${DATAFORSEO_PASSWORD:-}" ]]; then
+  add_row env "DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD" 通过 "跑 fetch_serp.sh、fetch_keywords.sh"
+else
+  add_row env "DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD" 缺失 "停，先 export DATAFORSEO_LOGIN、DATAFORSEO_PASSWORD（密钥在各项目 MCP 配置里）" block
+fi
+if [[ -n "${FIRECRAWL_API_KEY:-}" ]]; then
+  add_row env "FIRECRAWL_API_KEY" 通过 "跑 fetch_competitor.sh"
+else
+  add_row env "FIRECRAWL_API_KEY" 缺失 "停，先 export FIRECRAWL_API_KEY（密钥在各项目 MCP 配置里）" block
+fi
+for tool in jq curl; do
+  if command -v "$tool" >/dev/null 2>&1; then
+    add_row env "$tool" 通过 "脚本依赖"
+  else
+    add_row env "$tool" 缺失 "停，先安装" block
+  fi
+done
+for script_name in fetch_serp.sh fetch_keywords.sh fetch_competitor.sh; do
+  if bash "$writing_scripts/$script_name" -h >/dev/null 2>&1; then
+    add_row env "$script_name -h" 通过 "脚本可用"
+  else
+    add_row env "$script_name -h" 缺失 "停，仓库里的脚本缺失或坏了" block
+  fi
+done
+for agent_name in competitor-reader draft-reviewer; do
+  if [[ -f "$agents_dir/$agent_name.md" ]]; then
+    if [[ -f "$HOME/.claude/agents/$agent_name.md" ]]; then
+      add_row env "子代理 $agent_name" 通过 "已安装为子代理类型"
+    else
+      add_row env "子代理 $agent_name" WARN "没装成子代理类型：派 general-purpose 时把 agents/$agent_name.md 正文当任务文本"
+    fi
+  else
+    add_row env "子代理 $agent_name" 缺失 "停，仓库里的 agents/$agent_name.md 缺失" block
+  fi
+done
+
+# ---------- 客户卡 ----------
+# 取 "- 字段：值" 的值；空、"待补"、以 < 开头的占位都算没填
+field_value() {
+  local file="$1" field="$2"
+  # 用 ${field} 加花括号：没有 LANG 时 bash 会把中文冒号的首字节当成变量名的一部分
+  grep -m1 -E "^- ${field}：" "$file" 2>/dev/null | sed -E "s/^- ${field}：//; s/^ +//; s/ +$//"
+}
+field_is_filled() {
+  local value="$1"
+  [[ -n "$value" && "$value" != 待补* && "$value" != \<* ]]
+}
+
+for card in 作者卡.md 语气卡.md 客户事实卡.md; do
+  if [[ -f "$client_dir/$card" ]]; then
+    todo_count=$(grep -o "待补" "$client_dir/$card" | wc -l | tr -d ' ')
+    add_row card "$card" 通过 "待补 $todo_count 处"
+  else
+    add_row card "$card" 缺失 "停，先整理这张卡（模板在 writing-seo-articles/templates/）" block
+  fi
+done
+
+author_card="$client_dir/作者卡.md"
+if [[ -f "$author_card" ]]; then
+  for field in 署名 职务; do
+    value=$(field_value "$author_card" "$field")
+    if field_is_filled "$value"; then
+      add_row card "作者卡：$field" 通过 "$value"
+    else
+      add_row card "作者卡：$field" 缺失 "停，署名和职务必须是真实的，不能编" block
+    fi
+  done
+  value=$(field_value "$author_card" "作者页 URL")
+  if field_is_filled "$value"; then
+    add_row card "作者卡：作者页 URL" 通过 "$value"
+  else
+    add_row card "作者卡：作者页 URL" WARN "评分单\"署名指向作者页\"会记 WARN；客户有作者页时补上"
+  fi
+fi
+
+facts_card="$client_dir/客户事实卡.md"
+if [[ -f "$facts_card" ]]; then
+  domain=$(grep -oE "\b[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|net|org|co|io|cn|shop|store)\b" "$facts_card" | head -1 || true)
+  if [[ -n "$domain" ]]; then
+    add_row card "客户事实卡：客户域名" 通过 "${domain}（SERP 排除用）"
+  else
+    add_row card "客户事实卡：客户域名" 缺失 "定位时问用户"
+  fi
+  if awk '/^## 可引流页面/{f=1; next} /^## /{f=0} f' "$facts_card" | grep -qE "https?://"; then
+    add_row card "客户事实卡：可引流页面" 通过 "定位卡\"下一步动作\"从这里选"
+  else
+    add_row card "客户事实卡：可引流页面" 缺失 "定位卡\"下一步动作\"记待补"
+  fi
+fi
+
+voice_card="$client_dir/语气卡.md"
+if [[ -f "$voice_card" ]]; then
+  if grep -q "禁用表达" "$voice_card"; then
+    add_row card "语气卡：禁用表达" 通过 "写作时逐词核对"
+  else
+    add_row card "语气卡：禁用表达" 缺失 "只用默认语气，评分单记一句"
+  fi
+fi
+
+# ---------- 输出 ----------
+report=$(
+  echo "# 检查单：$(date +%Y-%m-%d)｜客户目录 $client_dir"
+  echo
+  echo "## 环境（每次新会话重跑）"
+  echo "| 项 | 结果 | 没有时怎么办 |"
+  echo "|---|---|---|"
+  printf '%s\n' "${env_rows[@]}"
+  echo
+  echo "## 客户卡（一客户一次）"
+  echo "| 项 | 结果 | 没有时怎么办 |"
+  echo "|---|---|---|"
+  printf '%s\n' "${card_rows[@]}"
+)
+printf '%s\n' "$report"
+if [[ -n "$out_file" ]]; then
+  mkdir -p "$(dirname "$out_file")"
+  printf '%s\n' "$report" > "$out_file"
+fi
+
+if [[ "$has_blocking" -eq 1 ]]; then exit 3; fi
+if [[ "$has_missing" -eq 1 ]]; then exit 1; fi
+exit 0

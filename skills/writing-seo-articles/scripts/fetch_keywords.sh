@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# 直连 DataForSEO Labs 取扩词（keyword_suggestions）或相关词（related_keywords），返回原样写盘。
+# 返回不经过模型上下文，字段一个不少。运行 --help 看用法。
+
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+用法：
+  fetch_keywords.sh --keyword "<primary keyword>" --kind suggestions|related --out <文件.json>
+      [--location-code 2840] [--language-code en] [--limit 50] [--min-volume 10]
+
+依赖：curl、jq，以及环境变量 DATAFORSEO_LOGIN、DATAFORSEO_PASSWORD（HTTP Basic 认证）。
+
+做的事：
+  suggestions  POST /v3/dataforseo_labs/google/keyword_suggestions/live，include_seed_keyword true，
+               过滤 keyword_info.search_volume > min-volume。存为 00-keywords-suggestions.json。
+  related      POST /v3/dataforseo_labs/google/related_keywords/live，depth 2，
+               过滤 keyword_data.keyword_info.search_volume > min-volume。存为 00-keywords-related.json。
+  返回 JSON 原样写到 --out；结构是 tasks[0].result[0].items，extract_demand_sources.sh 认这个结构。
+  不取 keyword_ideas，那是选题用的。成功时打印一行：取数日期、条数、文件。
+
+退出码：
+  0  成功
+  2  参数错误（--kind 缺失或不是 suggestions / related），或缺 DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD
+  3  请求失败（HTTP 非 200，或 tasks[0].status_code 非 20000）
+  4  返回里 items 为空（文件保留，供人工查看）
+USAGE
+}
+
+keyword=""
+kind=""
+out_file=""
+location_code=2840
+language_code="en"
+limit=50
+min_volume=10
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --keyword) keyword="$2"; shift 2 ;;
+    --kind) kind="$2"; shift 2 ;;
+    --out) out_file="$2"; shift 2 ;;
+    --location-code) location_code="$2"; shift 2 ;;
+    --language-code) language_code="$2"; shift 2 ;;
+    --limit) limit="$2"; shift 2 ;;
+    --min-volume) min_volume="$2"; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "未知参数：$1" >&2; exit 2 ;;
+  esac
+done
+
+if [[ -z "$keyword" || -z "$out_file" ]]; then
+  usage >&2
+  exit 2
+fi
+case "$kind" in
+  suggestions)
+    api_path="/v3/dataforseo_labs/google/keyword_suggestions/live"
+    request_body=$(jq -n \
+      --arg keyword "$keyword" --argjson location_code "$location_code" --arg language_code "$language_code" \
+      --argjson limit "$limit" --argjson min_volume "$min_volume" \
+      '[{keyword: $keyword, location_code: $location_code, language_code: $language_code, limit: $limit,
+         filters: ["keyword_info.search_volume", ">", $min_volume], include_seed_keyword: true}]')
+    ;;
+  related)
+    api_path="/v3/dataforseo_labs/google/related_keywords/live"
+    request_body=$(jq -n \
+      --arg keyword "$keyword" --argjson location_code "$location_code" --arg language_code "$language_code" \
+      --argjson limit "$limit" --argjson min_volume "$min_volume" \
+      '[{keyword: $keyword, location_code: $location_code, language_code: $language_code, depth: 2, limit: $limit,
+         filters: ["keyword_data.keyword_info.search_volume", ">", $min_volume]}]')
+    ;;
+  *)
+    echo "--kind 必须是 suggestions 或 related，现在是：${kind:-空}" >&2
+    exit 2
+    ;;
+esac
+if [[ -z "${DATAFORSEO_LOGIN:-}" || -z "${DATAFORSEO_PASSWORD:-}" ]]; then
+  echo "缺少环境变量 DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD" >&2
+  exit 2
+fi
+
+mkdir -p "$(dirname "$out_file")"
+
+http_code=$(curl -sS -o "$out_file" -w '%{http_code}' \
+  -u "$DATAFORSEO_LOGIN:$DATAFORSEO_PASSWORD" \
+  -H "Content-Type: application/json" \
+  -X POST "https://api.dataforseo.com$api_path" \
+  -d "$request_body")
+
+task_status=$(jq -r '.tasks[0].status_code // 0' "$out_file" 2>/dev/null || echo 0)
+if [[ "$http_code" != "200" || "$task_status" != "20000" ]]; then
+  status_message=$(jq -r '.tasks[0].status_message // .status_message // ""' "$out_file" 2>/dev/null || true)
+  echo "请求失败：HTTP $http_code，task status $task_status，$status_message" >&2
+  exit 3
+fi
+
+item_count=$(jq '[.tasks[0].result[0].items[]?] | length' "$out_file")
+echo "取数日期 $(date +%Y-%m-%d)｜$kind $item_count 条｜写入 $out_file"
+
+if [[ "$item_count" -eq 0 ]]; then
+  echo "items 为空" >&2
+  exit 4
+fi
