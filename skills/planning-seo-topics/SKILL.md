@@ -5,7 +5,7 @@ description: Plans SEO blog topics for a product line. It maps topics across the
 
 # SEO 选题规划
 
-input：产品线
+input：产品线。市场和客户域名读 `<客户目录>/客户配置.md`，没有先跑 onboarding-seo-client。
 
 ## Step 1：Topic generation
 

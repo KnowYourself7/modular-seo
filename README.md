@@ -42,9 +42,10 @@ AI 内容泛滥之后，只有提供了真正独家的信息，文章才有被�
 
 把注意力当成货币，不白扔，花在刀刃上。先给出定位，作为校准标准；再给出聚焦点，作为增益方向。定位卡确认后只按校准规则改，一篇文章最多改一次。聚焦点只选 2 到 3 个，来自"有真实需求 × 竞对有 gap × 符合定位"的交集，篇幅和力气都放在那里，其余必提项一句话答掉。
 
-## 三个 skill
+## 四个 skill
 
-- `checking-seo-setup`：开工前检查客户的三张卡和环境，只查不生成，出一张检查单。
+- `onboarding-seo-client`：新客户初始化。问清市场和客户域名，写一张 `客户配置.md`，一个客户跑一次，写好就锁定。
+- `checking-seo-setup`：开工前检查客户配置、三张卡和环境，只查不生成，出一张检查单。
 - `planning-seo-topics`：把一条产品线变成选题矩阵，输出 primary keyword。
 - `writing-seo-articles`：把一个 primary keyword 变成可发布的文章，九个模块：定位、覆盖、聚焦、增益规划、配置、大纲、写作、检查与冻结、发布与核验。定位、覆盖、聚焦的第一步各取自己要的数据。定位和增益规划之后各停一次，等人确认。
 
@@ -54,7 +55,7 @@ AI 内容泛滥之后，只有提供了真正独家的信息，文章才有被�
 
 1. 把仓库里的 `skills/` 目录链接或复制到 `~/.claude/skills/`。
 2. 在 shell 里准备密钥：`DATAFORSEO_LOGIN`、`DATAFORSEO_PASSWORD` 取 SERP 和扩词，`FIRECRAWL_API_KEY` 抓竞对正文。密钥走环境变量，不进仓库。
-3. 先说"检查一下环境"，跑 checking-seo-setup；再对 Claude 说"写一篇关于 `<primary keyword>` 的博客"，skill 会从定位开始，按进度清单往下走。
+3. 新客户先说"初始化客户 X"，跑 onboarding-seo-client；再说"检查一下环境"，跑 checking-seo-setup；然后说"写一篇关于 `<primary keyword>` 的博客，给画像 Y，落地页 Z"，skill 会从定位开始，按进度清单往下走。
 4. 文章产物写在 `articles/<slug>/`，这个目录是你的工作区，不进仓库。
 
 脚本和测试的用法见 `CLAUDE.md`。改了规则记进 `CHANGELOG.md`。
