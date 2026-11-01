@@ -45,3 +45,18 @@ def test_out_writes_file_with_date(tmp_path):
     assert result.returncode == 0
     first_line = out.read_text(encoding="utf-8").splitlines()[0]
     assert "20" in first_line and "检查单" in first_line
+
+
+def test_client_config_fields_pass():
+    result = run("--client-dir", str(FIXTURES / "client-ok"), env=FULL_ENV)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "| 客户配置：客户域名 | 通过 | example.com" in result.stdout
+    assert "| 客户配置：location_code | 通过 | 2840" in result.stdout
+    assert "客户事实卡：客户域名" not in result.stdout
+
+
+def test_missing_client_config_is_exit_3_pointing_to_onboarding():
+    result = run("--client-dir", str(FIXTURES / "client-no-config"), env=FULL_ENV)
+    assert result.returncode == 3, result.stdout + result.stderr
+    assert "| 客户配置.md | 缺失 |" in result.stdout
+    assert "onboarding-seo-client" in result.stdout

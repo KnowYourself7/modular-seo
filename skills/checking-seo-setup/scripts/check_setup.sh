@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 开工前检查：环境（密钥、工具、脚本、子代理定义）和客户卡（三张在不在、必填字段、待补计数）。
+# 开工前检查：环境（密钥、工具、脚本、子代理定义）、客户配置（在不在、四个字段）和客户卡（三张在不在、必填字段、待补计数）。
 # 只检查不生成。运行 --help 看用法、检查项和退出码。
 
 set -uo pipefail
@@ -17,10 +17,11 @@ usage() {
     fetch_serp.sh / fetch_keywords.sh / fetch_competitor.sh 跑 -h 退出 0 → 通过，否则缺失，停
     子代理定义 agents/competitor-reader.md、draft-reviewer.md  仓库里有 → 通过；~/.claude/agents/ 没装 → WARN，派 general-purpose 时把定义当任务文本
   客户卡（一客户一次）
+    客户配置.md 文件存在                            无 → 缺失，没有降级，停，先跑 onboarding-seo-client
+    客户配置：客户域名、location_code、language_code、device 非空且不是"待补"   否则缺失，停
     作者卡.md、语气卡.md、客户事实卡.md 文件存在      缺一张 → 缺失，没有降级，停
     作者卡：署名、职务 非空且不是"待补"             否则缺失，停
     作者卡：作者页 URL                              "待补" → WARN（评分单"署名指向作者页"会吃 WARN）
-    客户事实卡：有客户域名（形如 xxx.com）           无 → 缺失，降级：问用户
     客户事实卡："可引流页面"节至少一个 URL           无 → 缺失，降级：定位卡"下一步动作"记待补
     语气卡：有"禁用表达"节                          无 → 缺失，降级：只用默认语气
     每张卡"待补"计数                                 信息行
@@ -32,7 +33,7 @@ usage() {
   0  全部通过（WARN 和信息不算）
   1  有缺失，但都有降级路径
   2  参数错误
-  3  有没有降级路径的缺失（密钥、jq、curl、脚本、客户卡文件、署名或职务）
+  3  有没有降级路径的缺失（密钥、jq、curl、脚本、客户配置、客户卡文件、署名或职务）
 USAGE
 }
 
@@ -121,6 +122,21 @@ field_is_filled() {
   [[ -n "$value" && "$value" != 待补* && "$value" != \<* ]]
 }
 
+config_card="$client_dir/客户配置.md"
+if [[ -f "$config_card" ]]; then
+  add_row card "客户配置.md" 通过 "市场和客户域名以它为准，不改"
+  for field in 客户域名 location_code language_code device; do
+    value=$(field_value "$config_card" "$field")
+    if field_is_filled "$value"; then
+      add_row card "客户配置：$field" 通过 "$value"
+    else
+      add_row card "客户配置：$field" 缺失 "停，重跑 onboarding-seo-client 填上" block
+    fi
+  done
+else
+  add_row card "客户配置.md" 缺失 "停，先跑 onboarding-seo-client 初始化这个客户" block
+fi
+
 for card in 作者卡.md 语气卡.md 客户事实卡.md; do
   if [[ -f "$client_dir/$card" ]]; then
     todo_count=$(grep -o "待补" "$client_dir/$card" | wc -l | tr -d ' ')
@@ -150,12 +166,6 @@ fi
 
 facts_card="$client_dir/客户事实卡.md"
 if [[ -f "$facts_card" ]]; then
-  domain=$(grep -oE "\b[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|net|org|co|io|cn|shop|store)\b" "$facts_card" | head -1 || true)
-  if [[ -n "$domain" ]]; then
-    add_row card "客户事实卡：客户域名" 通过 "${domain}（SERP 排除用）"
-  else
-    add_row card "客户事实卡：客户域名" 缺失 "定位时问用户"
-  fi
   if awk '/^## 可引流页面/{f=1; next} /^## /{f=0} f' "$facts_card" | grep -qE "https?://"; then
     add_row card "客户事实卡：可引流页面" 通过 "定位卡\"下一步动作\"从这里选"
   else

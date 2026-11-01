@@ -19,14 +19,13 @@ description: Use when the user wants one SEO blog article written for a chosen p
 
 ### 开始前
 
-先跑 checking-seo-setup。检查单退出码 3 时停下；退出码 1 时把降级路径一行写进回复再开始。环境项每次新会话重跑，客户卡项一客户一次。
+新客户先跑 onboarding-seo-client 写客户配置。然后跑 checking-seo-setup。检查单退出码 3 时停下；退出码 1 时把降级路径一行写进回复再开始。环境项每次新会话重跑，客户配置和客户卡项一客户一次。
 
 ### 取数
 
 数据由脚本直连 API 取、原样落盘，模型读脚本输出，不手翻 JSON。取数只取不判断。三个模块各取自己的那份，定位停下时后两份不取。脚本因密钥、网络失败就停下，把命令、退出码和报错给用户，环境修好再跑：不用 MCP 代取，不让用户手贴，不造数据。
 
-- 市场：默认美国英语（`location_code` 2840、`language_code` en），设备默认 `desktop`，用户另有说明以用户为准。
-- 客户域名：用来排除客户自己的页面，没有就问。
+- 市场和客户域名读 `<客户目录>/客户配置.md`，不问用户、不改。`fetch_serp.sh`、`fetch_keywords.sh` 的 `--location-code`、`--language-code`、`--device` 按配置传。客户域名用来排除客户自己的页面、识别客户旧文。
 - 季节性词在旺季前 4 到 8 周取数；淡季取的数在定位卡"待补"记"非当季 SERP"风险。
 - 密钥在 shell 环境变量里：DataForSEO 要 `DATAFORSEO_LOGIN`、`DATAFORSEO_PASSWORD`，Firecrawl 要 `FIRECRAWL_API_KEY`。参数、字段、退出码见各脚本 `--help`。
 
@@ -52,7 +51,7 @@ description: Use when the user wants one SEO blog article written for a chosen p
 | 检查与冻结 | `07-主观评分.md` | `07-冻结稿.md`、`07-评分单.md` |
 | 发布与核验 | 无 | `08-发布核验单.md` |
 
-brief、评分单、发布核验单也有模板：`templates/brief.md`、`templates/评分单.md`、`templates/发布核验单.md`。三张客户卡在客户目录，模板同样在 `templates/`，不进卡片链：客户事实卡按内容属于事实卡，作者卡、语气卡是写作约束。
+brief、评分单、发布核验单也有模板：`templates/brief.md`、`templates/评分单.md`、`templates/发布核验单.md`。客户配置和三张客户卡在客户目录，不进卡片链：客户配置由 onboarding-seo-client 写，锁定不改；三张卡的模板在 `templates/`，客户事实卡按内容属于事实卡，作者卡、语气卡是写作约束。
 
 ### 注意力
 
@@ -77,6 +76,8 @@ brief、评分单、发布核验单也有模板：`templates/brief.md`、`templa
 - 共识：前 10 名竞对都答的话题和都有的结构件。话题进必答清单（来源"竞对共有"），结构进必放元素。
 - 信息增益：让读者更快、更稳拿到任务句结果的独家信息，来源是一手经验、独家数据、独家观点、决策工具。出现在增益卡。
 - 客户：委托写这篇文章的公司。
+- 客户配置：`<客户目录>/客户配置.md`，记市场和客户域名，onboarding-seo-client 写一次后锁定。
+- 落地页：读者读完要去的客户商业页，定位的输入之一，写进定位卡"读完后的下一步动作"。
 - 旅程阶段：认知 / 考虑 / 转化 / 留存。
 - 需求面：读者围绕这个词在问的一个子问题，用读者的话命名。出现在需求面原料、必答清单。
 - 必答需求面：必答清单里的一行，文章必须回答。
@@ -92,7 +93,7 @@ brief、评分单、发布核验单也有模板：`templates/brief.md`、`templa
 
 | 模块 | 读 | 写 | 停下确认 |
 |---|---|---|---|
-| 定位 | primary keyword、市场、客户域名、买家画像、客户站内页面 | SERP、定位卡、定位依据 | 是，第一个确认点 |
+| 定位 | primary keyword、买家画像、落地页；客户配置 | SERP、定位卡、定位依据 | 是，第一个确认点 |
 | 覆盖 | SERP、定位卡 | 扩词、必答清单、需求面原料 | 否 |
 | 聚焦 | SERP、定位卡、定位依据、必答清单 | 竞对正文、阅读单、gap 卡、必放元素；必答清单追加竞对共有话题 | 否 |
 | 增益规划 | 定位卡、gap 卡、客户资料 | 增益卡 | 是，第二个确认点 |
@@ -136,9 +137,11 @@ SEO 文章进度：
 
 ## 输入
 
-- primary keyword、市场、客户域名，见"取数"
-- 客户的买家画像，以及销售、客服常听到的问题。没有就问用户，用户也没有就标"待补"
-- 客户站内可引流的页面：商业页、工具页、相关文章的 URL。没有就标"待补"
+- primary keyword
+- 买家画像：这篇文章写给客户事实卡"买家画像"里的哪一个，用户指定。用户没指定就挑最贴 primary keyword 的一个并在定位卡"待补"写明是模型挑的；客户事实卡里没有就标"待补"
+- 落地页：读者读完要去的商业页 URL，用户指定。用户没指定就从客户事实卡"可引流页面"里挑并写明；没有就标"待补"
+- 销售、客服常听到的问题：读客户事实卡，没有就标"待补"
+- 市场、客户域名：读 `<客户目录>/客户配置.md`，见"取数"
 
 取数和抓客户旧文都在第一步，第二步起只读文件、不调工具。
 
@@ -151,7 +154,8 @@ SEO 文章进度：
 跑脚本，返回原样落盘，打印的摘要行抄进定位依据：
 
 ```bash
-<skill 目录>/scripts/fetch_serp.sh --keyword "<primary keyword>" --out articles/<slug>/00-serp.json
+<skill 目录>/scripts/fetch_serp.sh --keyword "<primary keyword>" --out articles/<slug>/00-serp.json \
+  --location-code <客户配置> --language-code <客户配置> --device <客户配置>
 ```
 
 脚本失败按"取数"停下。
@@ -180,7 +184,7 @@ SEO 文章进度：
 
 旅程阶段从选题矩阵继承；没有就按格式推断：榜单、对比、"best X" 默认转化，概念解释默认认知，购后指南默认留存。用阶段把角度词翻译成一句话："入门"在认知阶段是"新手看得懂"，在转化阶段是"第一次买不踩雷"。"内容角度"写翻译后的那句。
 
-再填三项：内容角色，先看旅程阶段，转化就是转化页；其余按选题矩阵，中心词是支柱页，子词是子话题页，没有选题矩阵就是子话题页；读完后的下一步动作，从客户站内页面里挑帮读者拿到任务句"结果"的那一个，写 URL 或页面名；输出语言，默认等于市场语言，用户另有说明以用户为准。
+再填三项：内容角色，先看旅程阶段，转化就是转化页；其余按选题矩阵，中心词是支柱页，子词是子话题页，没有选题矩阵就是子话题页；读完后的下一步动作，就是输入的落地页，写 URL；落地页帮不到任务句的"结果"时停下告诉用户，让用户换一个；输出语言，默认等于客户配置的 `language_code`，用户另有说明以用户为准。
 
 ### 第四步：定要求
 
@@ -225,7 +229,8 @@ SEO 文章进度：
 - 任务句三段齐全，情境或结果有出处
 - "方向"一句话；"必须做到""不能写成"各至少一条；"不写什么"至少两条
 - 定位依据的计数能在 `00-serp.json` 里对上
-- "下一步动作"落到具体页面，或在"待补"里写明
+- "下一步动作"是输入的落地页 URL，或在"待补"里写明
+- 买家画像有出处（用户指定或客户事实卡），或在"待补"里写明
 - 类型不是博客时已停下；用户坚持写的，风险已记进"待补"
 - 已停下，把定位卡给用户确认。这是第一个人工确认点，确认后才进覆盖
 
@@ -247,8 +252,10 @@ SEO 文章进度：
 1. 取扩词。跑两次脚本，`limit` 不超过 50：
 
    ```bash
-   <skill 目录>/scripts/fetch_keywords.sh --keyword "<primary keyword>" --kind suggestions --out articles/<slug>/00-keywords-suggestions.json
-   <skill 目录>/scripts/fetch_keywords.sh --keyword "<primary keyword>" --kind related --out articles/<slug>/00-keywords-related.json
+   <skill 目录>/scripts/fetch_keywords.sh --keyword "<primary keyword>" --kind suggestions --out articles/<slug>/00-keywords-suggestions.json \
+     --location-code <客户配置> --language-code <客户配置>
+   <skill 目录>/scripts/fetch_keywords.sh --keyword "<primary keyword>" --kind related --out articles/<slug>/00-keywords-related.json \
+     --location-code <客户配置> --language-code <客户配置>
    ```
 
    不调 `keyword_ideas`，那是选题用的。脚本失败按"取数"停下。
