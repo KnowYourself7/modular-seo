@@ -39,7 +39,7 @@ description: Use when the user wants one SEO blog article written for a chosen p
 |---|---|---|
 | 定位 | `00-serp.json`、`01-定位依据.md` | `01-定位卡.md`，校准基准 |
 | 覆盖 | `00-keywords-suggestions.json`、`00-keywords-related.json`、`02-需求面原料.md` | `02-必答清单.md` |
-| 聚焦 | `00-competitors/`（含客户旧文 `00-<客户域名>.md`）、`03-readings/`、有客户旧文时 `03-client-reading.md` | `03-gap卡.md`（候选位置、篇幅参考是决定）、`03-必放元素.md`；竞对共有的话题追加进 `02-必答清单.md` |
+| 聚焦 | `00-competitors/`、`03-readings/` | `03-gap卡.md`（候选位置、篇幅参考是决定）、`03-必放元素.md`；竞对共有的话题追加进 `02-必答清单.md` |
 | 增益规划 | 无 | `04-增益卡.md`，等用户确认 |
 | 配置 | `<客户目录>/作者卡.md`、`<客户目录>/语气卡.md`、`<客户目录>/客户事实卡.md`（客户级，跨文章复用，目录问用户） | `05-brief.md`，由前面的卡组装 |
 | 大纲 | 无 | 追加进 `05-brief.md` |
@@ -158,7 +158,7 @@ SEO 文章进度：
 
 填定位依据只看两样，不通读 JSON：前 10 个自然结果的标题、链接、页面类型，按类型和格式计数；出现了哪些功能，PAA、视频、购物、AI 概览、精选摘要。
 
-客户域名出现在自然结果或 AI 概览引用里，停下告诉用户，问新写替换还是修订旧文。答案和旧文 URL 记进定位卡"待补"。新写替换的，旧文在聚焦第一步抓；修订旧文的，按"从哪个模块开始"的修订路径走。
+客户域名出现在自然结果或 AI 概览引用里，停下告诉用户，等用户决定新写替换还是修订旧文。不抓旧文。答案和旧文 URL 记进定位卡"待补"；修订旧文的按"从哪个模块开始"的修订路径走。
 
 ### 第二步：定读者
 
@@ -292,7 +292,6 @@ SEO 文章进度：
 - `articles/<slug>/01-定位卡.md`、`articles/<slug>/02-必答清单.md`
 - `articles/<slug>/01-定位依据.md`，只读"功能"一行
 - `articles/<slug>/00-serp.json`，只读自然结果的排名、`url`、`title`、`description`
-- 定位卡"待补"里记了客户旧文且选了新写替换的：第一步先抓旧文，多派一个阅读员，阅读单存 `03-client-reading.md`
 
 第一步抓竞对正文。子代理读正文，脚本合并打分，主线程不通读竞对正文。
 
@@ -305,7 +304,7 @@ SEO 文章进度：
      --out-dir articles/<slug>/00-competitors --serp-title "<title>" --serp-description "<description>"
    ```
 
-   客户旧文用同一个脚本，`--rank 0`，文件名 `00-<客户域名>.md`，不进 `index.md` 已抓取表，单列"客户旧文"一行；新稿沿用旧 URL，旧文阅读单不进 `score_gaps.py`，大纲轮 2 骨架对比时和竞对标题列表一起看。对比、评测、榜单类文章图和表计数都是 0，加 `--with-html` 重跑。失败的记进 `index.md` 跳过表，从未选过的、排名最靠前的文章页补位。密钥、网络问题按"取数"停下。
+   对比、评测、榜单类文章图和表计数都是 0，加 `--with-html` 重跑。失败的记进 `index.md` 跳过表，从未选过的、排名最靠前的文章页补位。密钥、网络问题按"取数"停下。
 
 2. 派阅读员。一篇竞对一个子代理，类型 `competitor-reader`（定义在插件根目录 `agents/competitor-reader.md`，只读工具）。任务文本只给四个路径：定位卡、必答清单、竞对正文、输出路径 `03-readings/NN-domain.md`。没装插件时，把该文件正文作为任务文本派 general-purpose。
 3. 合并打分。跑脚本，输出贴进 gap 卡。公式：gap 分 = 需求权重 × 供给缺口，权重和三档规则见 `--help`。三档：焦点 gap（读者在问、竞对没写好）、必提不聚焦（竞对都写充分，读者默认要有）、一般。
@@ -327,7 +326,6 @@ SEO 文章进度：
 
 - `articles/<slug>/00-competitors/`：每篇一个 `NN-域名.md`，加 `index.md`。`index.md` 标题行写 primary keyword、市场、抓取日期；"已抓取"表用脚本打印的行；"跳过"表三列：排名、域名、原因
 - `articles/<slug>/03-readings/NN-domain.md`：阅读员写，一篇竞对一个
-- `articles/<slug>/03-client-reading.md`：有客户旧文时阅读员写，不进打分
 - `articles/<slug>/03-gap卡.md`：脚本输出加候选位置、篇幅参考，模板 `templates/gap卡.md`
 - `articles/<slug>/03-必放元素.md`：模板 `templates/必放元素.md`，"放在哪"列留空，大纲只填 brief 里的那份
 - `articles/<slug>/02-必答清单.md`：追加了竞对共有话题，没有就不动
