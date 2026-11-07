@@ -83,6 +83,29 @@ SERP 数据里本来就有任务的碎片：
 - 一篇文章写两个任务。两个任务说明关键词意图混合，回定位模块的混合意图规则选一个。
 - 顾虑写成功能缺点。顾虑是读者的话，"怕买大了费电"，不是"产品能耗高"。
 
+## Job map：任务可以拆成一串步骤
+
+Lance Bettencourt 和 Tony Ulwick 2008 年在《哈佛商业评论》发表 "The Customer-Centered Innovation Map"，提出任何一个任务都能画成一张 job map：顾客为了办成这件事依次要做的步骤。通用模板八步：
+
+| 步骤 | 顾客在做什么 |
+|---|---|
+| Define 定目标 | 弄清要办成什么、打算怎么办 |
+| Locate 找输入 | 找到需要的东西和信息 |
+| Prepare 做准备 | 把东西和环境备好 |
+| Confirm 确认 | 动手前核对一遍是否就绪 |
+| Execute 执行 | 做任务的核心动作 |
+| Monitor 监控 | 看进展对不对 |
+| Modify 调整 | 不对就改 |
+| Conclude 收尾 | 把这件事了结 |
+
+不是每个任务都用满八步，有的步骤会重复。job map 描述的是顾客要办的事，不是产品的使用流程，也不是购买漏斗。
+
+本仓库把它叫"JTBD 旅程"，用法收窄到一件事：给单篇文章排大纲。从任务句的动作往下问"前一件没定，后一件谈得了吗"，得到 3 到 6 步，每一步是一个 H2，话题挂在步骤上。八步模板只当提示用：推不出步骤时，对着八步问一遍"读者在这一步要定什么"。例如"挑一条合适的牛仔裤"：尺码、版型、颜色、搭配。
+
+它和用户旅程不是一回事：用户旅程是认知到留存六步，定一个词落在哪一步；JTBD 旅程是一篇文章内部的顺序。
+
+为什么用它排大纲：按话题清单或 PAA 问句排，文章读起来是问答清单；按任务步骤排，每一节都接着上一节往下走，可读性好。第一节仍然先直答原话问题，因为读者到达的是他卡住的那一点，不是流程的起点。
+
 ## 出处
 
 - Alan Klement，Designing features using Job Stories，Intercom 博客，2013。转载：https://www.plushcap.com/content/intercom/blog/intercom-using-job-stories-design-features-ui-ux
@@ -91,3 +114,4 @@ SERP 数据里本来就有任务的碎片：
 - Bob Moesta，Demand-Side Sales 101，2020。
 - Clayton Christensen 等，Competing Against Luck，2016。
 - Tony Ulwick，Jobs to be Done: Theory to Practice，2016。期望结果语句格式说明：https://productlessonsravi.substack.com/p/why-i-havent-found-a-more-accurate
+- Lance Bettencourt、Anthony Ulwick，The Customer-Centered Innovation Map，Harvard Business Review，2008-05。八步说明：https://www.koji.so/docs/universal-job-map 、 https://scottburleson.substack.com/p/job-mapping-101

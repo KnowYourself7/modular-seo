@@ -1,0 +1,64 @@
+{
+  "tasks": [
+    {
+      "status_code": 20000,
+      "result": [
+        {
+          "keyword": "linen pants",
+          "datetime": "2026-11-01 10:00:00 +00:00",
+          "items": [
+            {
+              "type": "ai_overview",
+              "rank_absolute": 1,
+              "references": [
+                {
+                  "url": "https://example.com/blog/linen-pants",
+                  "title": "Client guide"
+                }
+              ]
+            },
+            {
+              "type": "organic",
+              "rank_absolute": 2,
+              "url": "https://a.com/post",
+              "title": "A title | with pipe",
+              "description": "A desc"
+            },
+            {
+              "type": "organic",
+              "rank_absolute": 3,
+              "url": "https://example.com/blog/linen-pants",
+              "title": "Client guide",
+              "description": "Client desc"
+            },
+            {
+              "type": "people_also_ask",
+              "rank_absolute": 4,
+              "items": [
+                {
+                  "title": "Are linen pants business casual?"
+                }
+              ]
+            },
+            {
+              "type": "organic",
+              "rank_absolute": 5,
+              "url": "https://b.com/guide",
+              "title": "B title",
+              "description": "B desc"
+            },
+            {
+              "type": "organic",
+              "rank_absolute": 6,
+              "domain": "google.com",
+              "url": "https://google.com/goto?url=XYZ",
+              "breadcrumb": "https://www.gq.com › Style › Shopping",
+              "title": "How to Wear a Sweater Vest",
+              "description": "GQ guide"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

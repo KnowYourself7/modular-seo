@@ -120,7 +120,7 @@ if [[ "$http_code" != "200" ]] || [[ "$(jq -r '.success // false' "$response_fil
     echo "页面状态码不是 2xx：$error_message" >&2
     exit 4
   fi
-  echo "Firecrawl 请求失败：HTTP $http_code，$error_message" >&2
+  echo "Firecrawl 请求失败：HTTP ${http_code}，$error_message" >&2
   exit 3
 fi
 

@@ -5,16 +5,18 @@ description: Plans SEO blog topics for a product line. It maps topics across the
 
 # SEO 选题规划
 
-input：产品线。市场和客户域名读 `<客户目录>/客户配置.md`，没有先跑 onboarding-seo-client。
+input：产品线。市场和客户域名读 `<客户库>/客户配置.md`。客户配置或客户卡不在，停下，告诉用户这个客户还没 onboarding，让用户先跑 onboarding-seo-client，不自己建。
 
 ## Step 1：Topic generation
 
-按照"客户旅程 × 产品线"进行选题：
+按照"用户旅程 × 产品线"进行选题。用户旅程六步，定义见 writing-seo-articles 通用规则"用户旅程"节：
 
-- 认知（问题意识阶段）：这个产品解决什么问题
-- 考虑（评估阶段）：买家选择前比较什么（参数、替代品等）
-- 转化（选型阶段）：使用场景 × 产品型号
-- 留存（售后阶段）：购后指南
+- 认知：这个产品解决什么问题
+- 兴趣：这类产品能怎么用，有什么做法和例子
+- 考虑：买家选择前比较什么（参数、替代品等）
+- 意向：使用场景 × 产品型号，尺码、价格、适不适合
+- 转化：下单类的词，交给产品页和分类页，一般不出博客选题
+- 留存：购后指南，用好、保养、搭配
 
 ## Step 2：Topic filter
 

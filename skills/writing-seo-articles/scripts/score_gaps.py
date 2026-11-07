@@ -1,25 +1,32 @@
 #!/usr/bin/env python3
-"""合并阅读员的阅读单，输出覆盖矩阵、gap 分数、三档分类和遗留汇总。
+"""合并阅读员的阅读单，输出覆盖矩阵、缺口分、类型和对标标准。
 
 用法：
-  score_gaps.py --facets articles/<slug>/02-必答清单.md --readings articles/<slug>/03-readings/*.md
-                [--add "<需求面>"]...   # 清单外的新需求面：阅读单里评过的用评级，没评的竞对记未覆盖
-  --facets 指必答清单文件（templates/必答清单.md 的格式，第一张表）；--brief 是旧名，等价
+  score_gaps.py --facets articles/<slug>/02-话题卡.md --readings articles/<slug>/03-readings/*.md
+                [--add "<话题>"]...   # 不在话题卡里的话题：阅读单里评过的用评级，没评的竞对记未覆盖
+  --facets 指话题卡文件（templates/话题卡.md 的格式，第一张表）；--brief 是旧名，等价
 
 打分（文档只写公式，权重在这里改）：
-  gap 分 = 需求权重 × 供给缺口
-  需求权重：必答清单里的都是必答，记 2；来源含 PAA 再加 1
+  缺口分 = 需求权重 × 供给缺口
+  需求权重：来源种数 + 搜索量档。来源种数按话题卡"来源"列的顿号数，PAA 算 2 种；
+            搜索量档按"搜索量合计"列：<10 记 0，10 到 99 记 1，100 到 999 记 2，≥1000 记 3，空记 0。
+            --add 进来的话题没有这两列，记 2
   供给缺口：每家竞对 未覆盖 3 / 偏离 3 / 薄弱 1 / 充分 0，取平均
   定位系数（落在"不能写成"里出局）是语义判断，脚本不做，增益规划那步由模型剔除
 
-三档：
-  焦点 gap   ：按分排序前 3 名，且供给缺口 ≥ 2
-  必提不聚焦 ：供给缺口 = 0，所有竞对都充分
-  一般       ：其余
+类型（话题卡里每个话题属于哪一类，决定写多深）：
+  共识     ：不少于一半竞对评为充分（Consensus Topics）；写到"对标标准"那一深度，不加料
+  焦点     ：不是共识的话题里，缺口分最高的 3 个（Gap Topics）。竞对没写是 topic gap，写得浅是 depth gap；
+             比所有竞对深，加增益
+  覆盖     ：其余；顺着 JTBD 旅程自然提及并解释，一两段答完。
+             竞对都写得浅、又没什么人搜的话题（commodity gap）需求权重低，缺口分排不进前 3，自然落在这一类
+  话题卡里来源写"竞对共有"的行是聚焦追加的共识话题，脚本跳过，不进矩阵
 
-阅读单格式见 agents/competitor-reader.md。需求面名称必须和必答清单逐字一致，对不上的会列在"未匹配"里。
-遗留按 [标签] 聚合，标签格式见 agents/competitor-reader.md；没标签的条目逐字计数。
-退出码：0 成功；2 参数错；3 必答清单文件里没有表；4 没有可用阅读单
+对标标准：阅读单第 4 列"充分靠什么"，按话题汇总评为充分的那几家；只有 3 列的旧阅读单不出行。
+
+输出存 03-覆盖矩阵.md。阅读单格式见 agents/competitor-reader.md。话题名称必须和话题卡逐字一致，对不上的会列在"未匹配"里。
+旧阅读单里的"## 遗留"节不再读，也不报错。
+退出码：0 成功；2 参数错；3 话题卡文件里没有表；4 没有可用阅读单
 """
 import argparse
 import pathlib
@@ -29,7 +36,6 @@ import sys
 
 DEFICIT = {"未覆盖": 3, "偏离": 3, "薄弱": 1, "充分": 0}
 FOCUS_TOP_N = 3
-FOCUS_MIN_DEFICIT = 2
 
 
 def table_rows(block):
@@ -56,19 +62,37 @@ def section(text, heading):
     return rest[: nxt.start()] if nxt else rest
 
 
+ADDED_FACET_WEIGHT = 2   # --add 进来的话题没有来源和搜索量，给一个中间值
+VOLUME_BANDS = ((1000, 3), (100, 2), (10, 1))   # 搜索量下限 → 档位；低于 10 或空记 0
+
+
+def demand_weight(source, volume):
+    """需求权重 = 来源种数 + 搜索量档。来源按顿号或逗号分，PAA 算 2 种。"""
+    kinds = [k.strip() for k in re.split(r"[、,，]", source) if k.strip()]
+    source_count = sum(2 if k.upper() == "PAA" else 1 for k in kinds)
+    digits = re.sub(r"[^0-9]", "", volume)
+    volume_number = int(digits) if digits else 0
+    band = next((b for floor, b in VOLUME_BANDS if volume_number >= floor), 0)
+    return source_count + band
+
+
 def load_facets(facets_path):
-    """必答清单：优先取“必答清单”一节，没有这一节就取整个文件的第一张表。"""
+    """话题卡：优先取“话题卡”一节，没有这一节就取整个文件的第一张表。"""
     text = pathlib.Path(facets_path).read_text()
-    block = section(text, "必答清单") or text
+    block = section(text, "话题卡") or text
     facets = {}
     for cells in table_rows(block):
         if not cells or not cells[0] or cells[0].startswith("<"):
             continue
         name = cells[0]
         source = cells[1] if len(cells) > 1 else ""
-        facets[name] = 2 + (1 if "PAA" in source.upper() else 0)
+        volume = cells[2] if len(cells) > 2 else ""
+        # 来源"竞对共有"的行是聚焦追加的，阅读单里没有它的评级，不进矩阵
+        if "竞对共有" in source:
+            continue
+        facets[name] = demand_weight(source, volume)
     if not facets:
-        print("必答清单里没有表或表为空：%s" % facets_path, file=sys.stderr)
+        print("话题卡里没有表或表为空：%s" % facets_path, file=sys.stderr)
         sys.exit(3)
     return facets
 
@@ -77,8 +101,9 @@ def load_reading(path):
     text = pathlib.Path(path).read_text()
     title = re.search(r"^#\s*阅读单：\s*(.+)$", text, flags=re.M)
     competitor = title.group(1).strip() if title else pathlib.Path(path).stem
-    grades, unmatched = {}, []
-    for cells in table_rows(text.split("## 遗留")[0]):
+    grades, how_covered, unmatched = {}, {}, []
+    # 评级表在第一个二级标题之前；后面的标题列表、结构元素、旧阅读单的遗留都不读
+    for cells in table_rows(text.split("\n## ")[0]):
         if len(cells) < 2:
             continue
         name, grade = cells[0], cells[1]
@@ -86,16 +111,11 @@ def load_reading(path):
             unmatched.append(f"{competitor}: 覆盖值不合法 “{grade}”（{name}）")
             continue
         grades[name] = grade
-    # 遗留每条是 (标签, 原话)。标签格式 [shorts-at-ceremony]，见 agents/competitor-reader.md；没标签的标签为 None
-    leftovers = []
-    for line in section(text, "遗留").splitlines():
-        line = line.strip()
-        if not line.startswith("- ") or line[2:].strip() in ("无", "<", ""):
-            continue
-        m = re.match(r"-\s*\[([a-z0-9-]+)\]\s*(.+)$", line)
-        leftovers.append((m.group(1), m.group(2).strip()) if m else (None, line[2:].strip()))
+        # 第 4 列"充分靠什么"只对充分的行有意义；旧阅读单只有 3 列
+        if grade == "充分" and len(cells) > 3 and cells[3] not in ("", "无", "-"):
+            how_covered[name] = cells[3]
     conflict = section(text, "定位冲突").strip()
-    return competitor, grades, leftovers, conflict, unmatched
+    return competitor, grades, conflict, unmatched, how_covered
 
 
 def main():
@@ -111,7 +131,7 @@ def main():
 
     facets = load_facets(args.facets)
     for name in args.add:
-        facets.setdefault(name, 2)
+        facets.setdefault(name, ADDED_FACET_WEIGHT)
 
     readings = [load_reading(p) for p in args.readings if pathlib.Path(p).is_file()]
     if not readings:
@@ -121,7 +141,7 @@ def main():
 
     # 覆盖矩阵
     print("## 覆盖矩阵")
-    print("| 需求面 | " + " | ".join(competitors) + " | 供给缺口 |")
+    print("| 话题 | " + " | ".join(competitors) + " | 供给缺口 |")
     print("|---|" + "---|" * (len(competitors) + 1))
     scores = []
     for name, weight in facets.items():
@@ -134,47 +154,55 @@ def main():
         scores.append((name, weight, deficit, score, grades))
         print(f"| {name} | " + " | ".join(grades) + f" | {deficit:.1f} |")
 
-    # 分数与三档
-    print("\n## gap 分数")
-    print("| 需求面 | 需求权重 | 供给缺口 | gap 分 | 档 |")
+    # 分数与分档
+    print("\n## 缺口分")
+    print("| 话题 | 需求权重 | 供给缺口 | 缺口分 | 类型 |")
     print("|---|---|---|---|---|")
     ranked = sorted((s for s in scores if s[3] == s[3]), key=lambda s: -s[3])
-    focus_names = {s[0] for s in ranked[:FOCUS_TOP_N] if s[2] >= FOCUS_MIN_DEFICIT}
-    for name, weight, deficit, score, _ in ranked:
-        tier = "焦点 gap" if name in focus_names else ("必提不聚焦" if deficit == 0 else "一般")
-        print(f"| {name} | {weight} | {deficit:.1f} | {score:.1f} | {tier} |")
+    def is_consensus(grades):
+        graded_count = sum(1 for g in grades if g in DEFICIT)
+        return graded_count > 0 and sum(1 for g in grades if g == "充分") * 2 >= graded_count
 
-    # 遗留汇总：有标签的按标签计数，展示该标签第一次出现的原话；没标签的退回逐字计数。标签不同但意思相同的由模型合并
-    print("\n## 遗留汇总（出现次数）")
-    counts, first_text = {}, {}
-    for competitor, _, leftovers, _, _ in readings:
-        for tag, text_ in leftovers:
-            key = tag or text_
-            counts.setdefault(key, []).append(competitor)
-            first_text.setdefault(key, (tag, text_))
-    for key, who in sorted(counts.items(), key=lambda kv: -len(kv[1])):
-        tag, text_ = first_text[key]
-        label = f"[{tag}] {text_}" if tag else text_
-        print(f"- {label} ×{len(who)}（{', '.join(who)}）")
-    if not counts:
-        print("- 无")
+    # 先分出共识；剩下的按缺口分取前 3 名当焦点，缺口分为 0 的不算
+    gap_candidates = [s for s in ranked if not is_consensus(s[4]) and s[3] > 0]
+    focus_names = {s[0] for s in gap_candidates[:FOCUS_TOP_N]}
+    for name, weight, deficit, score, grades in ranked:
+        if is_consensus(grades):
+            topic_type = "共识"
+        elif name in focus_names:
+            topic_type = "焦点"
+        else:
+            topic_type = "覆盖"
+        print(f"| {name} | {weight} | {deficit:.1f} | {score:.1f} | {topic_type} |")
+
+    # 对标标准：竞对写充分时靠的是什么，写手照这个深度写
+    print("\n## 对标标准")
+    print("| 话题 | 竞对 | 充分靠什么 |")
+    print("|---|---|---|")
+    benchmark_rows = [(name, competitor, how[name])
+                      for name in facets
+                      for competitor, _, _, _, how in readings if name in how]
+    for name, competitor, how_text in benchmark_rows:
+        print(f"| {name} | {competitor} | {how_text} |")
+    if not benchmark_rows:
+        print("| 无 | | |")
 
     # 定位冲突与未匹配
-    conflicts = [(c, x) for c, _, _, x, _ in readings if x and x != "无"]
+    conflicts = [(c, x) for c, _, x, _, _ in readings if x and x != "无"]
     print("\n## 定位冲突")
     for competitor, x in conflicts:
         print(f"- {competitor}：{x}")
     if not conflicts:
         print("- 无")
 
-    unmatched = [u for *_, us in readings for u in us]
+    unmatched = [u for *_, us, _ in readings for u in us]
     for competitor, g, _, _, _ in readings:
         for name in g:
             if name not in facets:
-                unmatched.append(f"{competitor}: 需求面名称对不上必答清单 “{name}”")
+                unmatched.append(f"{competitor}: 话题名称对不上话题卡 “{name}”")
         for name in facets:
             if name not in g and name not in args.add:
-                unmatched.append(f"{competitor}: 缺需求面 “{name}”")
+                unmatched.append(f"{competitor}: 缺话题 “{name}”")
     if unmatched:
         print("\n## 未匹配（修阅读单后重跑）")
         for u in unmatched:

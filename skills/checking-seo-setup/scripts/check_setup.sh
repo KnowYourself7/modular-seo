@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 开工前检查：环境（密钥、工具、脚本、子代理定义）、客户配置（在不在、四个字段）和客户卡（三张在不在、必填字段、待补计数）。
+# 开工前检查：环境（密钥、工具、脚本、子代理定义）、客户配置（在不在、五个字段）和客户卡（六张在不在、知识卡目录在不在、必填字段、待补计数）。
 # 只检查不生成。运行 --help 看用法、检查项和退出码。
 
 set -uo pipefail
@@ -7,22 +7,27 @@ set -uo pipefail
 usage() {
   cat <<'USAGE'
 用法：
-  check_setup.sh --client-dir <客户目录> [--out <检查单.md>] [-h|--help]
+  check_setup.sh --client-dir <客户库> [--out <检查单.md>] [-h|--help]
 
 检查项：
   环境（每次新会话重跑）
     DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD   无 → 缺失，没有降级，停，先 export
     FIRECRAWL_API_KEY                         无 → 缺失，没有降级，停，先 export
+    PERPLEXITY_API_KEY                        无 → 缺失，没有降级，停，先 export
     jq、curl                                  无 → 缺失，没有降级，停
-    fetch_serp.sh / fetch_keywords.sh / fetch_competitor.sh 跑 -h 退出 0 → 通过，否则缺失，停
-    子代理定义 agents/competitor-reader.md、draft-reviewer.md  仓库里有 → 通过；~/.claude/agents/ 没装 → WARN，派 general-purpose 时把定义当任务文本
+    fetch_serp.sh / fetch_keywords.sh / fetch_competitor.sh / fetch_research.sh 跑 -h 退出 0 → 通过，否则缺失，停
+    子代理定义 agents/competitor-reader.md、draft-reviewer.md、draft-writer.md  仓库里有 → 通过；~/.claude/agents/ 没装 → WARN，派 general-purpose 时把定义当任务文本
   客户卡（一客户一次）
     客户配置.md 文件存在                            无 → 缺失，没有降级，停，先跑 onboarding-seo-client
-    客户配置：客户域名、location_code、language_code、device 非空且不是"待补"   否则缺失，停
-    作者卡.md、语气卡.md、客户事实卡.md 文件存在      缺一张 → 缺失，没有降级，停
+    客户配置：客户域名、location_code、language_code、device、行业库 非空且不是"待补"   否则缺失，停
+    行业库/知识卡/index.md 存在                      不在 → 缺失，停，重跑 onboarding-seo-client 建行业库
+                                                    行业库写相对路径时相对客户库解析
+    客户信息卡.md、产品卡.md、买家卡.md、已有内容卡.md、作者卡.md、语气卡.md 文件存在
+    客户库/知识卡/index.md 存在（客户知识卡 F<NNN> 的目录）
+                                                    缺一张 → 缺失，没有降级，停，重跑 onboarding-seo-client
     作者卡：署名、职务 非空且不是"待补"             否则缺失，停
     作者卡：作者页 URL                              "待补" → WARN（评分单"署名指向作者页"会吃 WARN）
-    客户事实卡："可引流页面"节至少一个 URL           无 → 缺失，降级：定位卡"下一步动作"记待补
+    产品卡：至少一个集合页 URL                       无 → 缺失，降级：定位卡"下一步动作"记待补
     语气卡：有"禁用表达"节                          无 → 缺失，降级：只用默认语气
     每张卡"待补"计数                                 信息行
 
@@ -84,6 +89,11 @@ if [[ -n "${FIRECRAWL_API_KEY:-}" ]]; then
 else
   add_row env "FIRECRAWL_API_KEY" 缺失 "停，先 export FIRECRAWL_API_KEY（密钥在各项目 MCP 配置里）" block
 fi
+if [[ -n "${PERPLEXITY_API_KEY:-}" ]]; then
+  add_row env "PERPLEXITY_API_KEY" 通过 "跑 fetch_research.sh"
+else
+  add_row env "PERPLEXITY_API_KEY" 缺失 "停，先 export PERPLEXITY_API_KEY（在 perplexity.ai 的 API 设置页生成）" block
+fi
 for tool in jq curl; do
   if command -v "$tool" >/dev/null 2>&1; then
     add_row env "$tool" 通过 "脚本依赖"
@@ -91,14 +101,14 @@ for tool in jq curl; do
     add_row env "$tool" 缺失 "停，先安装" block
   fi
 done
-for script_name in fetch_serp.sh fetch_keywords.sh fetch_competitor.sh; do
+for script_name in fetch_serp.sh fetch_keywords.sh fetch_competitor.sh fetch_research.sh; do
   if bash "$writing_scripts/$script_name" -h >/dev/null 2>&1; then
     add_row env "$script_name -h" 通过 "脚本可用"
   else
     add_row env "$script_name -h" 缺失 "停，仓库里的脚本缺失或坏了" block
   fi
 done
-for agent_name in competitor-reader draft-reviewer; do
+for agent_name in competitor-reader draft-reviewer draft-writer; do
   if [[ -f "$agents_dir/$agent_name.md" ]]; then
     if [[ -f "$HOME/.claude/agents/$agent_name.md" ]]; then
       add_row env "子代理 $agent_name" 通过 "已安装为子代理类型"
@@ -125,7 +135,7 @@ field_is_filled() {
 config_card="$client_dir/客户配置.md"
 if [[ -f "$config_card" ]]; then
   add_row card "客户配置.md" 通过 "市场和客户域名以它为准，不改"
-  for field in 客户域名 location_code language_code device; do
+  for field in 客户域名 location_code language_code device 行业库; do
     value=$(field_value "$config_card" "$field")
     if field_is_filled "$value"; then
       add_row card "客户配置：$field" 通过 "$value"
@@ -133,16 +143,26 @@ if [[ -f "$config_card" ]]; then
       add_row card "客户配置：$field" 缺失 "停，重跑 onboarding-seo-client 填上" block
     fi
   done
+  industry_dir=$(field_value "$config_card" 行业库)
+  if field_is_filled "$industry_dir"; then
+    # 相对路径相对客户库解析
+    [[ "$industry_dir" == /* ]] || industry_dir="$client_dir/$industry_dir"
+    if [[ -f "$industry_dir/知识卡/index.md" ]]; then
+      add_row card "行业库 知识卡/index.md" 通过 "$industry_dir/知识卡/index.md"
+    else
+      add_row card "行业库 知识卡/index.md" 缺失 "停，重跑 onboarding-seo-client 建行业库" block
+    fi
+  fi
 else
   add_row card "客户配置.md" 缺失 "停，先跑 onboarding-seo-client 初始化这个客户" block
 fi
 
-for card in 作者卡.md 语气卡.md 客户事实卡.md; do
+for card in 客户信息卡.md 产品卡.md 买家卡.md 已有内容卡.md 作者卡.md 语气卡.md; do
   if [[ -f "$client_dir/$card" ]]; then
     todo_count=$(grep -o "待补" "$client_dir/$card" | wc -l | tr -d ' ')
     add_row card "$card" 通过 "待补 $todo_count 处"
   else
-    add_row card "$card" 缺失 "停，先整理这张卡（模板在 writing-seo-articles/templates/）" block
+    add_row card "$card" 缺失 "停，重跑 onboarding-seo-client 补这张卡的模板，再填内容" block
   fi
 done
 
@@ -164,12 +184,18 @@ if [[ -f "$author_card" ]]; then
   fi
 fi
 
-facts_card="$client_dir/客户事实卡.md"
-if [[ -f "$facts_card" ]]; then
-  if awk '/^## 可引流页面/{f=1; next} /^## /{f=0} f' "$facts_card" | grep -qE "https?://"; then
-    add_row card "客户事实卡：可引流页面" 通过 "定位卡\"下一步动作\"从这里选"
+if [[ -f "$client_dir/知识卡/index.md" ]]; then
+  add_row card "客户库 知识卡/index.md" 通过 "客户知识卡 F<NNN> 的目录"
+else
+  add_row card "客户库 知识卡/index.md" 缺失 "停，重跑 onboarding-seo-client 建客户知识卡目录" block
+fi
+
+product_card="$client_dir/产品卡.md"
+if [[ -f "$product_card" ]]; then
+  if grep -qE "https?://" "$product_card"; then
+    add_row card "产品卡：集合页 URL" 通过 "定位的落地页从这里选"
   else
-    add_row card "客户事实卡：可引流页面" 缺失 "定位卡\"下一步动作\"记待补"
+    add_row card "产品卡：集合页 URL" 缺失 "定位卡\"下一步动作\"记待补"
   fi
 fi
 
@@ -184,7 +210,7 @@ fi
 
 # ---------- 输出 ----------
 report=$(
-  echo "# 检查单：$(date +%Y-%m-%d)｜客户目录 $client_dir"
+  echo "# 检查单：$(date +%Y-%m-%d)｜客户库 $client_dir"
   echo
   echo "## 环境（每次新会话重跑）"
   echo "| 项 | 结果 | 没有时怎么办 |"
