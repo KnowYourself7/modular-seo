@@ -38,7 +38,8 @@ def test_all_present_is_exit_0_with_author_warn():
 def test_missing_card_is_exit_3():
     result = run("--client-dir", str(FIXTURES / "client-missing"), env=FULL_ENV)
     assert result.returncode == 3, result.stdout + result.stderr
-    assert "| 语气卡.md | 缺失 |" in result.stdout
+    assert "| 买家卡.md | 缺失 |" in result.stdout
+    assert "语气卡" not in result.stdout   # 语气卡已取消（D052）
 
 
 def test_out_writes_file_with_date(tmp_path):
@@ -98,12 +99,14 @@ def test_industry_library_without_index_is_stop_pointing_to_onboarding(tmp_path)
     assert "| 行业库 知识卡/index.md | 缺失 | 停，重跑 onboarding-seo-client" in result.stdout
 
 
-def test_client_cards_are_atomic_five_fact_cards_plus_author_and_voice():
-    """客户库：六张客户卡加客户知识卡目录。每样都要在。"""
+def test_client_cards_are_four_fact_cards_plus_author():
+    """客户库：五张客户卡加客户知识卡目录。每样都要在。语气卡已取消（D052）。"""
     result = run("--client-dir", str(FIXTURES / "client-ok"), env=FULL_ENV)
     assert result.returncode == 0, result.stdout + result.stderr
-    for card in ("客户信息卡.md", "产品卡.md", "买家卡.md", "已有内容卡.md", "作者卡.md", "语气卡.md"):
+    for card in ("客户信息卡.md", "产品卡.md", "买家卡.md", "已有内容卡.md", "作者卡.md"):
         assert f"| {card} | 通过 |" in result.stdout, card
+    assert "语气卡" not in result.stdout
+    assert "| 客户信息卡：用词红线 | 通过 |" in result.stdout
     assert "| 客户库 知识卡/index.md | 通过 |" in result.stdout   # 客户一手资料做成知识卡，目录由 onboarding 建
     assert "| 产品卡：集合页 URL | 通过 |" in result.stdout
     assert "客户事实卡" not in result.stdout
@@ -138,3 +141,23 @@ def test_missing_client_knowledge_index_is_stop(tmp_path):
     result = run("--client-dir", str(client), env=FULL_ENV)
     assert result.returncode == 3, result.stdout + result.stderr
     assert "| 客户库 知识卡/index.md | 缺失 | 停，重跑 onboarding-seo-client" in result.stdout
+
+
+def test_html_renderer_row_is_reported_and_never_blocks():
+    """冻结时要把冻结稿渲染成 HTML，需要 uv 或已装 markdown-it-py。缺了只 WARN，不拦写作。"""
+    result = run("--client-dir", str(FIXTURES / "client-ok"), env=FULL_ENV)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "| HTML 渲染（uv 或 markdown-it-py） |" in result.stdout
+
+
+def test_client_info_card_without_word_rules_degrades(tmp_path):
+    """用词红线（人称、标题式样、禁用表达）在客户信息卡里；没有这一节只降级，不停。"""
+    import shutil
+    client = tmp_path / "client"
+    shutil.copytree(FIXTURES / "client-ok", client)
+    shutil.copytree(FIXTURES / "industry-ok", tmp_path / "industry-ok")
+    info_card = client / "客户信息卡.md"
+    info_card.write_text(info_card.read_text(encoding="utf-8").split("## 用词红线")[0], encoding="utf-8")
+    result = run("--client-dir", str(client), env=FULL_ENV)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "| 客户信息卡：用词红线 | 缺失 |" in result.stdout

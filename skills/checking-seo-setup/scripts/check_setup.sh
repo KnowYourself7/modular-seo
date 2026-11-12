@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 开工前检查：环境（密钥、工具、脚本、子代理定义）、客户配置（在不在、五个字段）和客户卡（六张在不在、知识卡目录在不在、必填字段、待补计数）。
+# 开工前检查：环境（密钥、工具、脚本、子代理定义）、客户配置（在不在、五个字段）和客户卡（五张在不在、知识卡目录在不在、必填字段、待补计数）。
 # 只检查不生成。运行 --help 看用法、检查项和退出码。
 
 set -uo pipefail
@@ -15,6 +15,7 @@ usage() {
     FIRECRAWL_API_KEY                         无 → 缺失，没有降级，停，先 export
     PERPLEXITY_API_KEY                        无 → 缺失，没有降级，停，先 export
     jq、curl                                  无 → 缺失，没有降级，停
+    HTML 渲染：uv 在，或 python3 能 import markdown_it   都没有 → WARN，冻结时出不了 HTML，先装 uv 或 pip install markdown-it-py
     fetch_serp.sh / fetch_keywords.sh / fetch_competitor.sh / fetch_research.sh 跑 -h 退出 0 → 通过，否则缺失，停
     子代理定义 agents/competitor-reader.md、draft-reviewer.md、draft-writer.md  仓库里有 → 通过；~/.claude/agents/ 没装 → WARN，派 general-purpose 时把定义当任务文本
   客户卡（一客户一次）
@@ -22,13 +23,13 @@ usage() {
     客户配置：客户域名、location_code、language_code、device、行业库 非空且不是"待补"   否则缺失，停
     行业库/知识卡/index.md 存在                      不在 → 缺失，停，重跑 onboarding-seo-client 建行业库
                                                     行业库写相对路径时相对客户库解析
-    客户信息卡.md、产品卡.md、买家卡.md、已有内容卡.md、作者卡.md、语气卡.md 文件存在
+    客户信息卡.md、产品卡.md、买家卡.md、已有内容卡.md、作者卡.md 文件存在
     客户库/知识卡/index.md 存在（客户知识卡 F<NNN> 的目录）
                                                     缺一张 → 缺失，没有降级，停，重跑 onboarding-seo-client
     作者卡：署名、职务 非空且不是"待补"             否则缺失，停
     作者卡：作者页 URL                              "待补" → WARN（评分单"署名指向作者页"会吃 WARN）
     产品卡：至少一个集合页 URL                       无 → 缺失，降级：定位卡"下一步动作"记待补
-    语气卡：有"禁用表达"节                          无 → 缺失，降级：只用默认语气
+    客户信息卡：有"用词红线"节                      无 → 缺失，降级：评审的人称、标题式样、禁用表达三项记不适用
     每张卡"待补"计数                                 信息行
 
 输出：stdout 一份 Markdown 检查单（首行带日期），--out 时同时写文件。
@@ -101,6 +102,11 @@ for tool in jq curl; do
     add_row env "$tool" 缺失 "停，先安装" block
   fi
 done
+if command -v uv >/dev/null 2>&1 || python3 -c "import markdown_it" >/dev/null 2>&1; then
+  add_row env "HTML 渲染（uv 或 markdown-it-py）" 通过 "冻结时跑 render_html.py"
+else
+  add_row env "HTML 渲染（uv 或 markdown-it-py）" WARN "冻结时出不了 HTML：先装 uv，或 pip install markdown-it-py"
+fi
 for script_name in fetch_serp.sh fetch_keywords.sh fetch_competitor.sh fetch_research.sh; do
   if bash "$writing_scripts/$script_name" -h >/dev/null 2>&1; then
     add_row env "$script_name -h" 通过 "脚本可用"
@@ -157,7 +163,7 @@ else
   add_row card "客户配置.md" 缺失 "停，先跑 onboarding-seo-client 初始化这个客户" block
 fi
 
-for card in 客户信息卡.md 产品卡.md 买家卡.md 已有内容卡.md 作者卡.md 语气卡.md; do
+for card in 客户信息卡.md 产品卡.md 买家卡.md 已有内容卡.md 作者卡.md; do
   if [[ -f "$client_dir/$card" ]]; then
     todo_count=$(grep -o "待补" "$client_dir/$card" | wc -l | tr -d ' ')
     add_row card "$card" 通过 "待补 $todo_count 处"
@@ -199,12 +205,12 @@ if [[ -f "$product_card" ]]; then
   fi
 fi
 
-voice_card="$client_dir/语气卡.md"
-if [[ -f "$voice_card" ]]; then
-  if grep -q "禁用表达" "$voice_card"; then
-    add_row card "语气卡：禁用表达" 通过 "写作时逐词核对"
+client_info_card="$client_dir/客户信息卡.md"
+if [[ -f "$client_info_card" ]]; then
+  if grep -q "用词红线" "$client_info_card"; then
+    add_row card "客户信息卡：用词红线" 通过 "写作和评审时逐词核对"
   else
-    add_row card "语气卡：禁用表达" 缺失 "只用默认语气，评分单记一句"
+    add_row card "客户信息卡：用词红线" 缺失 "评审的人称、标题式样、禁用表达三项记不适用，评分单记一句"
   fi
 fi
 

@@ -68,7 +68,7 @@ def test_original_question_has_no_special_type():
 
 
 def test_benchmark_standard_lists_how_each_competitor_covered_it():
-    """阅读单第 4 列"充分靠什么"按话题汇总；只有 3 列的旧阅读单不报错，也不出行。"""
+    """阅读单"充分靠什么"列按话题汇总，只收评为充分的行；写"无"的不出行。"""
     result = run_score_gaps("--add", "会不会缩水")
     assert result.returncode == 0, result.stderr
     benchmark_block = result.stdout.split("## 对标标准", 1)[1].split("\n## ", 1)[0]
@@ -76,6 +76,47 @@ def test_benchmark_standard_lists_how_each_competitor_covered_it():
     assert "| 怎么熨 | 01-a | 分三步讲温度和蒸汽 |" in benchmark_block
     assert "02-b" not in benchmark_block
     assert "| 怎么洗 |" not in benchmark_block
+
+
+def test_reading_sheet_rows_answering_no_topic_are_skipped():
+    """阅读单按竞对标题一行一行写，答不上话题卡任何话题的行"答的话题"写"无"。
+    脚本跳过这些行：不进矩阵，不报未匹配，也不把"无"当话题。"""
+    result = run_score_gaps("--add", "会不会缩水")
+    assert result.returncode == 0, result.stderr
+    assert "| 无 |" not in result.stdout.split("## 对标标准", 1)[0]
+    assert "未匹配" not in result.stdout
+
+
+def test_topic_answered_in_two_sections_takes_the_best_grade():
+    """同一话题被几节答到就写几行。合并时取覆盖最好的那行，"充分靠什么"也取那行。
+    01-a 里"怎么熨"在 3.2 节薄弱、第 4 节充分，算充分，供给缺口 0。"""
+    result = run_score_gaps()
+    assert result.returncode == 0, result.stderr
+    assert "| 怎么熨 | 充分 | 充分 | 0.0 |" in result.stdout
+    assert "| 怎么熨 | 2 | 0.0 | 0.0 | 共识 |" in result.stdout
+
+
+def test_columns_are_found_by_header_name_not_position():
+    """列按表头名找，不按位置：老格式（话题 / 覆盖 / 证据 / 充分靠什么）照样能读。"""
+    import tempfile
+    old_sheet = (
+        "# 阅读单：03-c\n\n"
+        "| 话题 | 覆盖 | 证据 | 充分靠什么 |\n|---|---|---|---|\n"
+        "| 怎么洗 | 充分 | x | 水温和洗涤剂各一段 |\n"
+        "| 怎么选尺码 | 充分 | x | 无 |\n| 怎么熨 | 充分 | x | 无 |\n| 怎么收纳 | 充分 | x | 无 |\n"
+        "| 怎么叠 | 充分 | x | 无 |\n| 怎么染 | 充分 | x | 无 |\n| 怎么补 | 充分 | x | 无 |\n\n"
+        "## 定位冲突\n无\n"
+    )
+    with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as handle:
+        handle.write(old_sheet)
+    result = subprocess.run(
+        [sys.executable, "-I", str(SCRIPT), "--facets", str(FIXTURES / "话题卡.md"),
+         "--readings", handle.name],
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "| 怎么洗 | 03-c | 水温和洗涤剂各一段 |" in result.stdout
+    assert "未匹配" not in result.stdout
 
 
 def test_demand_weight_counts_sources_and_volume_band():

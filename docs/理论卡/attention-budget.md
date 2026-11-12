@@ -1,9 +1,17 @@
+---
+id: attention-budget
+title: 注意力预算（模型读上下文的有限注意力）
+summary: 文件越长、规则越多、位置越靠中间、干扰越相近，模型越容易漏读或读错；skill 写法的每条规矩都在替模型省预算
+kind: principle
+status: adopted
+serves: null
+source: 见文末"出处"，论文和厂商官方文档两档
+applied_in:
+  - 所有 SKILL.md 和 agents/*.md 的写法：短、只写规则、查表材料拆 references/
+  - CLAUDE.md 写 skill 的约定
+date: 2026-10-30
+---
 # AI 注意力机制笔记：skill 写法的依据
-
-- 日期：2026-10-30
-- 适用：本仓库所有 skill 的写法决定
-- 性质：研究笔记。每条先写现象，再写证据，再写对 skill 写法的推论。
-- 证据分三档：论文、厂商官方文档、二手文章。只有前两档能作为依据。
 
 ## 一句话
 

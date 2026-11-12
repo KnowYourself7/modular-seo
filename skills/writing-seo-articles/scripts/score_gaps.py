@@ -22,10 +22,14 @@
              竞对都写得浅、又没什么人搜的话题（commodity gap）需求权重低，缺口分排不进前 3，自然落在这一类
   话题卡里来源写"竞对共有"的行是聚焦追加的共识话题，脚本跳过，不进矩阵
 
-对标标准：阅读单第 4 列"充分靠什么"，按话题汇总评为充分的那几家；只有 3 列的旧阅读单不出行。
+对标标准：阅读单"充分靠什么"列，按话题汇总评为充分的那几家；写"无"或没有这列的不出行。
 
-输出存 03-覆盖矩阵.md。阅读单格式见 agents/competitor-reader.md。话题名称必须和话题卡逐字一致，对不上的会列在"未匹配"里。
-旧阅读单里的"## 遗留"节不再读，也不报错。
+阅读单（格式见 agents/competitor-reader.md）：第一个二级标题之前的那张表，按竞对标题一行一行写。
+  列按表头名找，不按位置：话题列叫"答的话题"（旧格式叫"话题"），评级列叫"覆盖"，深度列叫"充分靠什么"。
+  话题名称必须和话题卡逐字一致，对不上的会列在"未匹配"里。
+  "答的话题"写"无"的行是竞对有、话题卡没有的标题，跳过。
+  同一话题出现多行（几节都答到）取覆盖最好的那行，"充分靠什么"也取那行。
+  "## 定位冲突"节按标题名读；"## 遗留"节不再读，也不报错。
 退出码：0 成功；2 参数错；3 话题卡文件里没有表；4 没有可用阅读单
 """
 import argparse
@@ -38,8 +42,8 @@ DEFICIT = {"未覆盖": 3, "偏离": 3, "薄弱": 1, "充分": 0}
 FOCUS_TOP_N = 3
 
 
-def table_rows(block):
-    """Markdown 表格正文行，去掉表头和分隔行，返回每行的单元格列表。"""
+def table_header_and_rows(block):
+    """Markdown 表格：返回 (表头单元格, 正文行列表)，分隔行去掉。没有表返回 ([], [])。"""
     rows = []
     for line in block.splitlines():
         if not line.strip().startswith("|"):
@@ -48,7 +52,20 @@ def table_rows(block):
         if all(re.fullmatch(r":?-{3,}:?", c) for c in cells):
             continue
         rows.append(cells)
-    return rows[1:] if rows else []  # 第一行是表头
+    return (rows[0], rows[1:]) if rows else ([], [])
+
+
+def table_rows(block):
+    """Markdown 表格正文行，去掉表头和分隔行，返回每行的单元格列表。"""
+    return table_header_and_rows(block)[1]
+
+
+def column_index(header, *names):
+    """按表头名找列号，几个名字里先命中的算；都没有返回 None。"""
+    for name in names:
+        if name in header:
+            return header.index(name)
+    return None
 
 
 def section(text, heading):
@@ -102,18 +119,32 @@ def load_reading(path):
     title = re.search(r"^#\s*阅读单：\s*(.+)$", text, flags=re.M)
     competitor = title.group(1).strip() if title else pathlib.Path(path).stem
     grades, how_covered, unmatched = {}, {}, []
-    # 评级表在第一个二级标题之前；后面的标题列表、结构元素、旧阅读单的遗留都不读
-    for cells in table_rows(text.split("\n## ")[0]):
-        if len(cells) < 2:
+    # 评级表在第一个二级标题之前；后面的结构元素、旧阅读单的遗留都不读
+    header, rows = table_header_and_rows(text.split("\n## ")[0])
+    topic_col = column_index(header, "答的话题", "话题")
+    grade_col = column_index(header, "覆盖")
+    how_col = column_index(header, "充分靠什么")
+    if topic_col is None or grade_col is None:
+        unmatched.append(f"{competitor}: 评级表缺“答的话题”或“覆盖”列")
+        rows = []
+    for cells in rows:
+        if len(cells) <= max(topic_col or 0, grade_col or 0):
             continue
-        name, grade = cells[0], cells[1]
+        name, grade = cells[topic_col], cells[grade_col]
+        if name in ("", "无"):
+            continue  # 竞对有、话题卡没有的标题
         if grade not in DEFICIT:
             unmatched.append(f"{competitor}: 覆盖值不合法 “{grade}”（{name}）")
             continue
+        # 同一话题几节都答到：留覆盖最好的那行
+        if name in grades and DEFICIT[grades[name]] <= DEFICIT[grade]:
+            continue
         grades[name] = grade
-        # 第 4 列"充分靠什么"只对充分的行有意义；旧阅读单只有 3 列
-        if grade == "充分" and len(cells) > 3 and cells[3] not in ("", "无", "-"):
-            how_covered[name] = cells[3]
+        how_text = cells[how_col] if how_col is not None and len(cells) > how_col else ""
+        if grade == "充分" and how_text not in ("", "无", "-"):
+            how_covered[name] = how_text
+        else:
+            how_covered.pop(name, None)
     conflict = section(text, "定位冲突").strip()
     return competitor, grades, conflict, unmatched, how_covered
 

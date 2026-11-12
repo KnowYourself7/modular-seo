@@ -1,8 +1,18 @@
+---
+id: jobs-to-be-done
+title: JTBD（Jobs to be Done，待完成的任务）与 Job Map
+summary: 读者不是因为"自己是谁"去搜索，而是因为手头有一件事要办成；任务能拆成一串依次完成的步骤（job map），文章按它排
+kind: principle
+status: adopted
+serves: null
+source: Clayton Christensen；Bob Moesta；Anthony Ulwick 与 Lance Bettencourt, The Customer-Centered Innovation Map, HBR 2008
+applied_in:
+  - skills/writing-seo-articles/SKILL.md 通用规则"JTBD 旅程"、定位第二步、大纲第 1 步
+  - skills/writing-seo-articles/templates/定位卡.md 任务句、JTBD 旅程
+  - agents/draft-writer.md 开头四句的承诺、节间 transition
+date: 2026-10-30
+---
 # JTBD 理论说明：为什么定位模块用"任务"而不是"人群画像"
-
-日期：2026-10-30
-适用：`skills/writing-seo-articles/SKILL.md` 定位模块第四步、brief 读者节
-性质：理论解释，给维护 skill 的人读。skill 文件里只有规则，规则的来历在这里。
 
 ## 一句话
 
@@ -105,6 +115,8 @@ Lance Bettencourt 和 Tony Ulwick 2008 年在《哈佛商业评论》发表 "The
 它和用户旅程不是一回事：用户旅程是认知到留存六步，定一个词落在哪一步；JTBD 旅程是一篇文章内部的顺序。
 
 为什么用它排大纲：按话题清单或 PAA 问句排，文章读起来是问答清单；按任务步骤排，每一节都接着上一节往下走，可读性好。第一节仍然先直答原话问题，因为读者到达的是他卡住的那一点，不是流程的起点。
+
+Job map 在文章里是三根轴之一（主线），和广度、深度怎么配合见 [[spine-breadth-depth]]。
 
 ## 出处
 

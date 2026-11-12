@@ -9,7 +9,7 @@ description: Checks that a client's 客户配置.md, three cards and the local e
 
 ## 输入
 
-- 客户库：里面要有 `客户配置.md` 、六张客户卡（客户信息卡、产品卡、买家卡、已有内容卡、作者卡、语气卡）和 `知识卡/index.md`。没有目录就问用户；连 `客户配置.md` 都没有，先跑 onboarding-seo-client。
+- 客户库：里面要有 `客户配置.md` 、五张客户卡（客户信息卡、产品卡、买家卡、已有内容卡、作者卡）和 `知识卡/index.md`。没有目录就问用户；连 `客户配置.md` 都没有，先跑 onboarding-seo-client。
 
 ## 步骤
 

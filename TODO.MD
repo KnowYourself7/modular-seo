@@ -1,50 +1,72 @@
 # TODO List
-- 模板加载需要提前加载，不能在每一步骤最后的输出清单才加载
-- check_setup.sh 第 56 行用 `pwd` 推仓库根，经 `~/.claude/skills/` 软链接运行时算成 `~/.claude`，三个子代理被误报"缺失"（退出码 3）。改 `pwd -P`，补软链接下运行的测试（2026-11-02，sweater-vest-outfits-for-men 发现）
-- PERPLEXITY_API_KEY 开工就拦，但增益规划第 3 步才用；本次用 Exa 替代取二手材料。待定：降为 WARN 或支持 Exa 作为 fetch_research.sh 的后端
-- fetch_serp.sh 摘要表"客户页面"同一个 URL 列了两次（AI 概览引用重复），要去重
-- 定位第三步"不是博客为主就停下"和"混合意图选一种"两条规则没有判定门槛，sweater vest 一词（博客 2 / 分类页 3 / 社交帖子 2）两条都能套；需要写清：社交帖子算不算信息型、"占多数"是过半还是最多
-- 客户事实卡"买家画像"只摘了户外聚会相关的 3 个（为 Memorial Day 一篇写的），换题就不够用；客户事实卡应收全部画像或只写指针
-- 落地页和关键词品类不一致时（sweater vest 词 → suit vests 页），"落地页帮不到任务句结果就停下"的判据不清：用户坚持时怎么写进定位卡
-- 覆盖第 1 步：primary keyword 不在 DataForSEO Labs 词库时（keyword_info null，suggestions/related 都 items 为空，退出码 4），skill 没写怎么办。本次用户选种子词 "sweater vest outfit men"（880/月，最近的收录变体）。待定：fetch_keywords.sh 退出码 4 时提示"种子词未收录"，SKILL.md 加一条"先 overview 查近义变体，换种子词，primary keyword 不变，种子词记进需求面原料"
-- 竞对共有的结构元素可能落进定位卡"不能写成"（两篇都有文末推荐单品 vs "不能写成单品购物清单"），聚焦第 5 步没写这种情况先按哪个
-- 共识门槛已改"不少于一半"并列出各篇数的门槛；竞对不足 3 篇时，社交帖子（Reddit）可否补位做阅读，待定
-- 一篇一个阅读员实例，同一需求面由不同实例评"充分 / 薄弱"，尺度没有校准；缺口分精度只到档，不到小数。先接受，三篇写完看偏差（2026-11-03）
-- 知识卡 index.md 没有模板，第一次建要自己按 SKILL.md 列的 8 个字段拼；加 templates/知识卡index.md，或让 onboarding-seo-client 建空表
-- 一级来源五类（研究、标准、行业报告、官方数据、行业权威出版物）里放不下"大学就业中心着装规范"这类机构指南，本次归"标准"
-- 增益规划第 3 步 d 的核实链 WebFetch → Exa 常用：Permanent Style 对 WebFetch 返回 403，Real Men Real Style 断连，都靠 Exa web_fetch 取到
+
+## 脚本
+
+- 冻结时没人查链接是否活着：外链在取材时核过，内链来自产品卡和已有内容卡，没验证。考虑脚本对 `07-冻结稿.html` 里每个链接发 HEAD，非 2xx 报出来（参考 claude-blog 的第 5 道门，2026-11-08）
+- check_setup.sh 第 60 行用 `pwd` 推仓库根，经 `~/.claude/skills/` 软链接运行时算成 `~/.claude`，三个子代理被误报"缺失"（退出码 3）。改 `pwd -P`，补软链接下运行的测试（2026-11-02，sweater-vest-outfits-for-men 发现）
+- fetch_serp.sh 摘要表"客户页面"同一个 URL 列了两次（AI 概览引用重复），jq 里加 `unique`
+- fetch_serp.sh 域名列从 `breadcrumb` 解析，Reddit、YouTube 这类结果的 breadcrumb 是"60+ comments · 2 years ago"，域名列就成了这串文字。改为 breadcrumb 不是 URL 时用 `website_name`（"Reddit · r/..."）或 AI 概览引用里的域名兜底。另外"排名"列用 `rank_absolute`，AI 概览、图片也占名次，前 10 名表只剩 7 条自然结果，第 8 条自然结果被挤掉；考虑按 `rank_group` 取前 10 条自然结果（2026-11-08，first-date-outfit-men 发现）
+- 扩题第 1 步：primary keyword 不在 DataForSEO Labs 词库时（suggestions/related 都 items 为空，退出码 4），skill 没写怎么办。本次用户选种子词 "sweater vest outfit men"（880/月）。待定：fetch_keywords.sh 退出码 4 时提示"种子词未收录"，SKILL.md 加一条"先 overview 查近义变体，换种子词，primary keyword 不变，种子词记进话题原料"
+- 组件卡"结构模式"现在由模型读阅读单的位置、标题原文、答的话题三列手填。跑几篇后如果前后不一致，再做成脚本：读这三列算位置、分组、开场收尾（2026-11-07，D040）
+
+- check_setup.sh 把 `PERPLEXITY_API_KEY` 缺失判为退出码 3（停），但这个密钥只在增益规划第 5 步用，定位、扩题、聚焦都用不到；开工就全拦。另外 `~/.claude.json` 所有项目的 MCP 配置里都没有 Perplexity 密钥，DataForSEO、Firecrawl 的也不在 shell 环境里，要从 Coofandy 项目的 MCP 配置读出来 export，skill 和检查单都没写这一步。待定：按模块分级（缺 Perplexity 降为退出码 1，增益规划第 5 步再拦），并写清密钥从哪载入（2026-11-08，first-date-outfit-men 发现）
+
+## 定位
+
+- 【紧要】查不出站上已有的同题旧文。first date outfit men 写到 V4 才从站点地图发现客户 2026-10-28 已发 `/blogs/guides/first-date-outfit-ideas-for-men`（约 2,600 词，同样按场合分节），站上另有 8 篇约会主题文章。漏掉的原因两条：定位只看 SERP 前 10 名里有没有客户页面，新发的文章排不进去；已有内容卡是手填的，只有 4 篇，站上实际 583 篇。两篇同题会互相抢排名。改法：定位第一步加一个脚本，读客户站 `sitemap_articles` 的地址，按 primary keyword 的词匹配，命中就停下问用户（新写替换、修订旧文、换角度）；`planning-seo-topics` 的"站内覆盖"同样用它。已有内容卡改成指向站点地图，不再手填全量（2026-11-09）
+
+- 买家卡只有 10 个画像里的 3 个（BBQ 父亲、特殊场合、社交派对），产品卡"核心使用场景"有"约会"，却没有对应画像。定位输入"买家画像"只能挑最近的，任务句的情境出处变弱（2026-11-08，first-date-outfit-men 发现）
+
+- 第三步"不是博客为主就停下"和"混合意图选一种"没有判定门槛，sweater vest 一词（博客 2 / 分类页 3 / 社交帖子 2）两条都能套；要写清：社交帖子算不算信息型、"占多数"是过半还是最多
+- 落地页和关键词品类不一致时（sweater vest 词 → suit vests 页），"落地页帮不到任务句结果就停下"的判据不清：用户坚持时怎么写进定位卡。成稿里它变成硬拐（"the same tie rule applies to men's suit vests"），定位时标的疑问没有拦截力，应当定位阶段就停
 - 客户不卖关键词对应的品类时（COOFANDY 无毛衣背心），阶梯表前两级（客户一手、内部人原话）天然为空，skill 没提示这种情况要不要在定位时就预警
-- brief 组装：待补不进 brief（用户 2026-11-02 定）。复制各卡时去掉"待补"节，合并成单独一张 `05-待补.md`，每条标 [卡名]；brief 剩七节。要改 SKILL.md 大纲第 0 步、templates/brief.md，新增 templates/待补.md，卡片链表加一行
-- draft-writer 规则"品牌名只出现在内链锚文本句和作者自介里，不写卖点句"和答题卡必放组件"文末推荐单品"（竞对共有，用户确认放）冲突；skill 没写推荐单品节怎么写
-- 增益卡"引用的知识卡"不再复制四行（用户 2026-11-02 定）：位置表只写 K<NNN>，派写手和评审时任务文本加知识卡目录路径，按编号读卡。要改 SKILL.md 卡片链"两个例外"、增益规划第 4 步和完成标准、templates/增益卡.md、agents/draft-writer.md 和 draft-reviewer.md 的输入与出链检查
-- 核心立场说太满（"里面配白或浅蓝衬衫，只换裤子和鞋"），和周末、90s 搭配矛盾，到评审 R1 才被"论点一致"抓出，3 处硬伤同源。增益规划完成标准加一条：立场对照答题卡全部必答话题过一遍，不能有话题和它冲突
-- 元信息合同的图片 alt 由大纲写，没对照增益卡的知识卡口径（灰背心配 charcoal 裤撞 K007），写手才发现；大纲轮 2 校对加"alt 描述的搭配不违反引用的知识卡"
-- 写手回复要求"只报一句"，实际回了一段（含口径冲突说明）；冲突这类信息有用，考虑让写手写进草稿待补注释，回复仍一句
-- 成稿像论文：写手规则"原句取自引用的知识卡，不改主体和确定程度"让写手只敢逐字引用（"X says: '...'"），阶梯表"翻译研究"没落实。改为：结论用读者场景里的话转述，出处做行内链接，原句只在必要时引一次
-- 取材只按"一级、可核实"选来源，不看和读者问题贴不贴（Permanent Style 讲一般针织、Northwestern 讲求职面试），写手被迫补免责句（"its 'vest' can mean any kind of vest"）。增益规划第 3 步加"贴题"判据；禁止推导由写手遵守，不写进正文当免责声明
-- 核心立场的"反共识"支撑逼出假想敌（"That's why 'it goes with anything' is the wrong rule"），反驳的是竞对而不是读者的想法。立场应针对读者的顾虑或现在的做法，不针对竞对原话
-- 落地页和关键词品类不一致（毛衣背心 vs 西装马甲）在成稿里变成硬拐（"the same tie rule applies to men's suit vests"）；定位时标的疑问没有拦截力，应当定位阶段就停
-- 评审主观六条不衡量"读起来像不像人话"：引文堆砌、免责句、假想敌都没扣分，"语言节奏"给了 3 分。加一条"读感/口吻"：像懂行的人在说话，不像引文汇编
-- draft-reviewer 把 bucket brigade（"Sound familiar?"、"Here's the thing:"）记成 AI slop 扣分，和用户要的口语化写法冲突。AI slop 定义要区分"零信息套话"和"承接短句"；语气卡可加一行是否允许 bucket brigade
-- 定位时把"客户事实卡没写毛衣背心"当成"客户不卖毛衣背心"，没打开落地页核实；实际 mens-suit-vests 有 4 款针织背心（$31.99–$58.99，含 argyle 款）。错误一路传到增益卡（没用客户一手）、大纲（Shop the Pieces 不推背心）、草稿（每个图位写"图中背心非本品牌产品"）。定位第三步"落地页帮不到任务句结果就停"必须先打开落地页看在售商品，不能只读客户事实卡
-- 客户事实卡"品类"和"可引流页面"缺毛衣背心；onboarding 或客户卡核验应以官网集合页为准补全
 - 旧文处理是盲选：定位只停下问"新写替换还是修订"，不读旧文（462cf8e 去掉了抓旧文）。外部评审发现旧文 2026-09-17 才发、有 6 张实拍、FAQ、比例矩阵、7 条站内链接、被 AI 概览引用；不看旧文没法做这个决定。考虑恢复"抓旧文，出一张旧文事实卡（发布日、H 结构、图数、内链、是否被 AI 概览引用）"再问
-- 外部 SEO 评审指出：Gentleman's Gazette "keep them under your vest" 原文语境是西装马甲（waistcoat），不是毛衣背心；K003 适用条件写成"马甲或背心"偏宽，取材核实时没把语境读全
-- 写手规则缺用户要的对话式写法（2026-11-02 三轮反馈）：开头 introduction 问答直答；Key Takeaways 放 intro 之后（语气卡和大纲现在默认放文末）；H2 首句自问自答；段间 bucket brigade；节尾按用户旅程引下一节；引客户页用 "If you're looking for X, take a look at our Y"（现规则禁"我们的产品"）；规则类内容写成段落，不是加粗要点。要改 agents/draft-writer.md、大纲节骨架规则、draft-reviewer 的 AI slop 和"每节首句独立成答"两处判据
-- writing-seo-articles/SKILL.md 去重后仍有 617 行，Anthropic skill 写法指南建议 SKILL.md 不超过 500 行，参考材料拆成单独文件按需读。等三篇文章写完，看哪些节每次都要读、哪些只在某个模块用（候选：定位第四步格式表、增益规划阶梯表和增益类型表、大纲元信息合同表），再拆
 
-## 文章写作：内容和衔接需求（2026-11-03 汇总，细化第 25、27、29、30、35 条）
+## 扩题
 
-来源是 sweater-vest-outfits-for-men 一篇的三轮反馈。目标一句：像懂行的人在说话，一段勾着一段往下读，不是信息堆积或引文汇编。要改的文件：`agents/draft-writer.md`、`agents/draft-reviewer.md`、`templates/语气卡.md`、`templates/brief.md`、SKILL.md 大纲轮 1 骨架规则。
+- 扩题能不能把该进的话题扩进来，没有验证过。例子：primary keyword "first date outfit men"（590/月），同义说法 "what to wear on first date for guys"（480/月，Semrush 归同一话题）。`suggestions` 只返回含种子词的长尾词，取不到它；`related` 和 SERP 的 PAA、相关搜索取不取得到由 Google 决定。即使取到，第 3 步也会把它并进主话题行，正文能不能覆盖这个问法只靠定位卡"原话问题"。工作流里没有"次要关键词"输入。本次跑完对照：它在不在 `02-话题原料.md`、在哪个来源、并进了哪一行；再决定要不要给定位加次要关键词（2026-11-08）
+  - 结果（2026-11-08 盲测）：通过。定位卡原话问题去掉了对话里泄露的这个词，第 3 到 5 步派不带对话上下文的子代理做。它从 `related` 的第二层（相关词子项）进来，DataForSEO 补量 720/月，被并进话题卡第一行"约会时男生到底该怎么穿？"，没被剔除。一次样本，不能说明 related 每次都能挖到；次要关键词输入暂不加
+  - 附带发现：DataForSEO 给它和 "what to wear on a first date men" 都是 720，Semrush 给它 480。近义词共享 Google 合并量，第一行合计 4010 有重复计算
+  - 附带发现："date night outfits men"（3600/月）被并进"晚上约会男生穿什么"，单词量是 primary keyword（590）的 6 倍，但不带 first，读者可能是长期情侣。扩题按规则不排序、不砍，skill 也没有"扩题发现比 primary keyword 量大得多的邻近词时要不要提醒用户"的规则
+  - 对照结果：取得到。"what to wear on first date for guys"（720）在相关词子项，"what to wear on a first date men"（720）在相关词，"first date outfit for men"（1000）在扩词。问题在第 3 步：变体按"答案能不能是同一段话"并进主话题行后，下游没有一步用它们，title、H1、首段只认 primary keyword。第 4 步按任务句筛也分不出"该不该进这一篇"，例如 "date night outfits men"（3600）能过筛，但可能该单独写一篇（2026-11-08）
+  - 待定改法：关键词分两层。Primary + 变体（同一 SERP、同一篇，用在 title、H1、meta、首段措辞）；secondary 由现有"话题"顶替；不设 semantic / LSI 层（Google 的 John Mueller 说没有 LSI keywords 这个概念）。第 2、3 步之间加一步"分出变体"：按搜索量取前 3 个疑似变体，各跑一次 `fetch_serp.sh`，和主词比前 10 名，3 到 4 个网址相同算同一篇，写进定位卡新字段"变体"；不重叠但量大的记待补表"另起一篇"。代价是每篇多 3 次 DataForSEO 调用。动手前先写计划文档，加用词表"变体"，`docs/规则卡/` 加一张卡记出处（HubSpot、Oncrawl 的 SERP 重叠聚类，SERoundtable 的 Mueller 原话）
 
-- 开头 introduction：第一段用问答直接回答原话问题（"Wondering how to…? Start with…"），50 词上下，兼做精选摘要段；后面两三段用 bucket brigade 把读者带进正文。现在 draft-writer 没有 introduction 规则
-- Key Takeaways 放 introduction 之后，不放文末。语气卡、大纲轮 1、draft-writer 三处的默认位置都要改
-- H2 首句：用读者会问的小问题开头，紧接着自己回答。draft-reviewer 现判"每节首句独立成答"，改为"首句或问答对里的答句能独立成答"，否则问句开头会被扣分
-- 段间 bucket brigade：从第二段起，每段开头是一个钩子或上一段引出的问题（"But here's the catch:"、"What about navy?"、"Do you even need a tie?"），不平铺事实。draft-reviewer 的 AI slop 定义要分开"零信息套话"和"承接短句"，承接短句不扣分；语气卡加一行"允许 bucket brigade：是 / 否"
-- 节尾过渡：每节最后一句按读者解决问题的先后引出下一节（"Once you've settled on a color, the next decision is the neckline."）。大纲节可加一列"引出下一节的问题"，让写手照着接
-- 引客户页面：用 "If you're looking for X, take a look at our Y" 这类自然句式，允许 our。和 draft-writer"品牌名只出现在内链锚文本句和作者自介里"冲突，要放宽为"内链句可用 our，不写卖点"
-- 来源写法：结论用读者场景里的话转述，出处做行内链接，原句只在必要时引一次；不写 "X says: '…'" 的引文堆砌，不写免责式防御句（知识卡的禁止推导由写手遵守，不进正文）
-- 规则类内容写成段落，不写成加粗要点清单；加粗要点只留给 Key Takeaways
-- 核心立场针对读者的顾虑或现在的做法，不针对竞对原话，不树假想敌
-- 评审加"读感 / 口吻"一条：引文堆砌、免责句、假想敌、平铺事实都在这条扣分
-- 行业库多客户共用：同行业两个客户引用同一张知识卡，两篇文章会不会同质化、互相成为"对手写得出来的"。index 已记 `<客户>/<slug>`，规则（换补法、限次数）等调研结果再定（2026-11-03）
+## 聚焦
+
+- 竞对不足 3 篇时，社交帖子（Reddit）可否补位做阅读，待定
+- 第 5 步"各家评级不同的写最多的那种"没写打平怎么办（first date outfit men 夏天：2 未覆盖、2 薄弱）。本次取更重的未覆盖。可以让 score_gaps.py 直接输出缺口类型（2026-11-08）
+- 定位卡"内容角度"的出处话题可能被打分标成覆盖：first date outfit men 的角度是"从女生的眼光挑"，出自 PAA "What outfits do girls find attractive on guys?" 和竞对标题，但这个话题缺口分排第 4，只能一两段带过。角度和焦点各管各的，skill 没写两者冲突时谁优先（2026-11-08）
+  - 本次处理（2026-11-09）：用户把它升为焦点，换掉缺口分排第 2、但只有 50/月的"四十多岁"。可以考虑规则化：定位卡"内容角度"的出处话题自动进焦点，或焦点按"缺口分 × 和角度相关"排
+- simple-english 插件的 Write 钩子会对阅读单、SERP 摘要里的英文原文引用报错，4 个阅读员里 1 个为过钩子截短了原文引用，违反"标题原文不改"。考虑让钩子跳过 `articles/` 目录，或在阅读员定义里写明"钩子报原文引用不改"（2026-11-08）
+- 一篇一个阅读员实例，同一话题由不同实例评"充分 / 薄弱"，尺度没有校准；缺口分精度只到档。先接受，三篇写完看偏差（2026-11-03）
+
+## 大纲
+
+- 第 2 步"铺 H2"只要求"带判断的答案或读者的问题"，没写 H2 要不要带关键词。first date outfit men 的 7 个 H2 只有 1 个带 "first date outfits"，用户 2026-11-09 问起才发现。H2 带关键词不是 Google 确认的排名因素，但业界普遍建议自然带变体，H2 单独被抽出（目录、AI 概览）时也看得懂。考虑加一条：至少一半 H2 自然带主题词或变体，不每个都塞（依据：[Semrush](https://www.semrush.com/blog/heading-tags/)、[Ahrefs](https://ahrefs.com/blog/glossary/header-tags/)、[Yoast](https://yoast.com/seo-basics-how-to-use-headings-on-your-site/)）
+
+
+- brief 被知识卡撑大：first date outfit men 的 brief 343 行，"引用的依据"占 194 行、字数的 64%。21 张卡原样抄了七项，其中"证据"（英文原句）占这一节的四成，而 D054 之后写手不引原句、不放外链，用不到它；V4 实际只用了 16 张，K024、K025、K027 是主线程改了位置表后忘了从 brief 拿掉的。同一份内容在行业库、增益卡、brief 存了三份。考虑：brief 每张卡只带编号、值、适用范围、不可用于、来源名和链接；证据、语境、方法和样本留在库里，评审核对数字时按编号去库里读；只放大纲真的用到的卡。要同改 SKILL.md 卡片链"三个例外"、大纲第 0 步、`templates/brief.md`、`templates/增益卡.md`、写手和评审定义（2026-11-09，用户问"知识卡全放在 brief 里对吗"）
+- 覆盖话题需要事实时，卡没有进 brief 的通道：brief"引用的依据"只抄增益卡位置表依据列的卡。first date outfit men 的"四十多岁"从焦点降为覆盖后，K017、K018 已入库却进不了 brief，大纲只能注"转内链"，站上又没有目标页，写手写出无出处断言，R1 判硬伤。本次手动把两张卡加进 brief 并标"覆盖话题用"。考虑：大纲第 3 步挂覆盖话题时可以引用两个库里 current 状态的卡，brief 引用的依据分"增益用""覆盖用"两组（2026-11-09）
+
+## 检查与冻结
+
+- 发布核验单只查"图片 alt 在"，不查图片文件名是否描述内容、格式是否压缩。补两项（2026-11-09）
+
+- 内链规则对 DTC 品牌偏少：大纲第 5 步"链出 2 到 5 条"，写手"品牌名只出现在内链句、单品推荐组件和自介"，组件表"单品推荐全文只放文末一处"。first date outfit men 草稿 V3 六套搭配的单品都没链到集合页，全文站内链接 3 条，外部评审指为转化断层。考虑：每套搭配的主单品有集合页的链一次，同一 URL 只链一次（2026-11-09）
+- 产品卡缺西装外套、夹克、高领毛衣、外套的集合页 URL（标着待补），文章提到这些单品时链不出去（2026-11-09，first date outfit men）
+  - 2026-11-09 已补进产品卡：西装外套、毛衣、大衣、鞋、正装衬衫五行，裤装页的过时备注已改（依据：站点地图加首页导航加打开页面）。以下是当时的核对记录。
+  - 2026-11-09 抓站核对：`/collections/mens-blazer` 存在，在售粗花呢和亚麻西装外套；`/collections/mens-pants` 现在有内容（卡其裤、亚麻裤），产品卡备注"页面内容空白"已过时；`/collections/mens-polo`、`/collections/mens-shorts` 正常。产品卡写着西装外套的主 URL 归属未定（NR-006 等），要用户确认后才能更新产品卡和用作内链
+
+
+## 增益规划
+
+- 一级来源五类（研究、标准、行业报告、官方数据、行业权威出版物）里放不下"大学就业中心着装规范"这类机构指南，本次归"标准"
+- 取材只按"一级、可核实"选来源，不看和读者问题贴不贴（Permanent Style 讲一般针织、Northwestern 讲求职面试）。`references/取材规则.md` 加"贴题"判据
+- 核心立场说太满（"里面配白或浅蓝衬衫，只换裤子和鞋"），和周末、90s 搭配矛盾，到评审 R1 才被抓出。完成标准加一条：立场对照话题卡全部话题过一遍，不能有话题和它冲突
+- 核心立场的"反共识"支撑逼出假想敌（"That's why 'it goes with anything' is the wrong rule"）。立场应针对读者的顾虑或现在的做法，不针对竞对原话；第 6 步"某张知识卡和共识说法的分歧点"这句要改
+- 增益规划的完成标准只查"有没有依据"，不查"够不够深"：first date outfit men 的冬天位置只有 4 张零件卡（配色、高领、靴子裤口），"补什么"里承诺的"进室内脱外套后怎么配"没有一张卡支撑，完成标准全过，用户人工确认时才指出深度不够。考虑加一条：位置表"补什么"里每个分句都能对上至少一张卡；以及每个位置至少一条在阶梯表第 5 级以上（2026-11-08）
+- 行业库多客户共用：同行业两个客户引用同一张知识卡，两篇文章会不会同质化。`used_in` 已记 `<客户>/<slug>`，规则（换补法、限次数）等调研结果再定（2026-11-03）
+
+## 文档
+
+- writing-seo-articles/SKILL.md 现在 704 行，Anthropic 指南建议 500 行内。查表材料已拆进 `references/`（五张）。等三篇文章写完再看哪些节还能拆（候选：通用规则里的用户旅程表、大纲元信息合同表）
