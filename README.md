@@ -12,7 +12,7 @@
 
 ### 二、覆盖共识
 
-一个话题下存在共识内容。前 10 名竞对都写到的话题、都放的结构件，就是读者默认要有的东西。这类话题叫共识话题，标在话题卡上；这类结构件叫共识组件，记在组件卡上。缺了，文章会被当成深度不够。
+一个话题下存在共识内容。不少于一半竞对都写到的话题、都放的结构件，就是读者默认要有的东西。这类话题叫共识话题，标在话题卡上；这类结构件叫共识组件，记在组件卡上。缺了，文章会被当成深度不够。
 
 ### 三、补强能帮读者决策的信息增益
 
@@ -42,24 +42,67 @@ AI 内容泛滥之后，只有提供了真正独家的信息，文章才有被�
 
 把注意力当成货币，不白扔，花在刀刃上。先给出定位，作为校准标准；再给出焦点话题，作为增益重点。定位卡确认后只按校准规则改，一篇文章最多改一次。聚焦点只选 2 到 3 个，来自"有真实需求 × 竞对有缺口 × 符合定位"的交集，加料的力气放在那里。竞对都写充分的话题照样写到同样深度，只是不加料。
 
-## 四个 skill
+## 组成
+
+### 四个 skill
 
 - `onboarding-seo-client`：新客户初始化。建两个库：客户库放客户自己的一手资料（客户配置、五张客户卡、客户知识卡，一张卡只讲一件事），行业库放外部取回的二手资料（知识卡），同行业客户共用。一个客户跑一次，客户配置写好就锁定。
 - `checking-seo-setup`：开工前检查客户配置、客户卡、行业库和环境，只查不生成，出一张检查单。
 - `planning-seo-topics`：把一条产品线变成选题矩阵，输出 primary keyword。
-- `writing-seo-articles`：把一个 primary keyword 变成可发布的文章，八个模块：定位、扩题、聚焦、增益规划、大纲、写作、检查与冻结、发布与核验。定位、覆盖、聚焦的第一步各取自己要的数据。定位和增益规划之后各停一次，等人确认。
+- `writing-seo-articles`：把一个 primary keyword 变成可发布的文章，八个模块：定位、扩题、聚焦、增益规划、大纲、写作、检查与冻结、发布与核验。四个模块各取自己的数据：定位取 SERP，扩题取扩词，聚焦抓竞对正文，增益规划取二手材料。定位和增益规划之后各停一次，等人确认。
 
-设计思路的来龙去脉见 `docs/理论卡/`（jobs-to-be-done、attention-budget 等）。规则的出处见 `docs/规则卡/`。路线图见 `docs/roadmap.md`。
+### 三个子代理
+
+在 `agents/` 里，由 writing-seo-articles 派出。子代理（subagent）是主线程派出去单独干一件事的模型，看不到主线程的上下文。
+
+- `competitor-reader`：一篇竞对正文派一个，写一份阅读单。
+- `draft-writer`：读 brief、客户卡和范文卡，写草稿。
+- `draft-reviewer`：给草稿评分，标出问题在哪一层。
+
+### 脚本
+
+能用规则判断的事交给脚本，不交给模型。取数脚本直连 DataForSEO、Firecrawl、Perplexity，返回原样落盘。`score_gaps.py` 算话题缺口，`draft_stats.py` 查篇幅和句子，`cards.py` 管知识卡，`render_html.py` 把冻结稿渲染成 HTML。用法见各脚本 `--help`。
+
+### 目录
+
+```text
+skills/<skill>/        SKILL.md，加上各自的 scripts/、templates/、references/
+agents/                三个子代理的定义
+tests/                 脚本的 pytest 测试和夹具
+docs/理论卡/           理论和方法，例如 jobs-to-be-done、attention-budget
+docs/规则卡/           每条规则为什么这么定、出处是什么
+docs/试跑记录/         每次真实试跑的经过
+log/                   架构决策记录（ADR）和运行日志
+articles/<slug>/       文章产物，你的工作区，不进仓库
+```
 
 ## 怎么用
 
-1. 把仓库里的 `skills/` 目录链接或复制到 `~/.claude/skills/`。
-2. 在 shell 里准备密钥：`DATAFORSEO_LOGIN`、`DATAFORSEO_PASSWORD` 取 SERP 和扩词，`FIRECRAWL_API_KEY` 抓竞对正文，`PERPLEXITY_API_KEY` 取二手材料。密钥走环境变量，不进仓库。
-3. 新客户先说"初始化客户 X"，跑 onboarding-seo-client；再说"检查一下环境"，跑 checking-seo-setup；然后说"写一篇关于 `<primary keyword>` 的博客，给画像 Y，落地页 Z"，skill 会从定位开始，按进度清单往下走。
-4. 文章产物写在 `articles/<slug>/`，这个目录是你的工作区，不进仓库。
+1. 装好命令行工具：`jq`、`curl`、`python3`，再装 `uv`（渲染 HTML 用）。
+2. 把 `skills/` 下的四个目录链接或复制到 `~/.claude/skills/`，把 `agents/` 下的三个文件链接或复制到 `~/.claude/agents/`。子代理没装时，skill 会把定义文件的正文交给通用子代理代跑。
+3. 在 shell 里准备密钥：`DATAFORSEO_LOGIN`、`DATAFORSEO_PASSWORD` 取 SERP 和扩词，`FIRECRAWL_API_KEY` 抓竞对正文，`PERPLEXITY_API_KEY` 取二手材料。密钥走环境变量，不进仓库。
+4. 新客户先说"初始化客户 X"，跑 onboarding-seo-client，然后自己填好五张客户卡（客户信息卡、产品卡、买家卡、已有内容卡、作者卡）。
+5. 说"检查一下环境"，跑 checking-seo-setup，看检查单。
+6. 说"写一篇关于 `<primary keyword>` 的博客，给画像 Y，落地页 Z"。画像从买家卡里选，落地页从产品卡的集合页里选。skill 从定位开始，按进度清单往下走。
+7. 文章产物写在 `articles/<slug>/`，slug 是关键词全小写、空格换连字符。
 
-脚本的用法见各脚本的 `--help`，哪一步跑哪个脚本见 SKILL.md；测试和静态检查的命令见 `CLAUDE.md`。改了规则记进 `CHANGELOG.md`。
+## 开发
+
+改完脚本跑测试和静态检查：
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt   # 只在第一次
+.venv/bin/pytest tests/ -v
+shellcheck skills/*/scripts/*.sh
+```
+
+改规则先改脚本和测试，再改文档。新规则先写 `docs/规则卡/`，确认后再进 skill。几个做法里为什么选这一个，记进 `log/架构决策记录-ADR.md`。改了什么记进 `CHANGELOG.md`。仓库约定见 `CLAUDE.md`。
 
 ## 状态
 
-第一篇真实文章已经用这套流程跑完，记录在 `docs/试跑记录/`，遇到的问题和修法在 `log/运行日志.md`。当前策略是先写完 3 篇真实文章，再按卡住的地方改。
+已经试跑两篇真实文章，记录在 `docs/试跑记录/`：
+
+- what to wear on memorial day（2026-10-31）：八个模块跑通，冻结稿约 1800 词，没有发布。
+- first date outfit men（2026-11-09）：定位到写作走完，检查与冻结三轮没过，之后改写到 V4。问题集中在后半段：稿子读感不过关，评审却发现不了。
+
+遇到的问题和修法在 `log/运行日志.md`，路线图在 `docs/roadmap.md`。当前策略是先写完 3 篇真实文章，再按卡住的地方改。
