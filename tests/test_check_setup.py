@@ -1,17 +1,39 @@
 """check_setup.sh：只检查客户卡和环境，不碰网络。"""
 import os
 import pathlib
+import shutil
 import subprocess
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "skills/checking-seo-setup/scripts/check_setup.sh"
+SCRIPT_IN_SKILL = pathlib.Path("skills/checking-seo-setup/scripts/check_setup.sh")
 FIXTURES = pathlib.Path(__file__).parent / "fixtures"
+AGENT_NAMES = ("competitor-reader", "draft-reviewer", "draft-writer")
 BASE_ENV = {k: v for k, v in os.environ.items() if not k.startswith(("DATAFORSEO_", "FIRECRAWL_", "PERPLEXITY_"))}
 FULL_ENV = {**BASE_ENV, "DATAFORSEO_LOGIN": "x", "DATAFORSEO_PASSWORD": "y", "FIRECRAWL_API_KEY": "z", "PERPLEXITY_API_KEY": "p"}
 
 
-def run(*args, env):
-    return subprocess.run(["bash", str(SCRIPT), *args], capture_output=True, text=True, env=env)
+def run(*args, env, script=SCRIPT):
+    return subprocess.run(["bash", str(script), *args], capture_output=True, text=True, env=env)
+
+
+def make_repo_copy(tmp_path):
+    """复制仓库的 skills/ 和 agents/。脚本按自己所在位置推仓库根，在副本里跑就不受真实仓库 .claude/ 的影响。"""
+    repo_copy = tmp_path / "repo"
+    shutil.copytree(REPO / "skills", repo_copy / "skills", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(REPO / "agents", repo_copy / "agents")
+    return repo_copy
+
+
+def make_home(tmp_path, with_agents):
+    """假的家目录，with_agents 时在 ~/.claude/agents/ 放三个子代理定义。"""
+    home_dir = tmp_path / "home"
+    home_agents_dir = home_dir / ".claude" / "agents"
+    home_agents_dir.mkdir(parents=True)
+    if with_agents:
+        for agent_name in AGENT_NAMES:
+            (home_agents_dir / f"{agent_name}.md").write_text("---\nname: x\n---\n", encoding="utf-8")
+    return home_dir
 
 
 def test_help_exits_zero():
@@ -33,6 +55,44 @@ def test_all_present_is_exit_0_with_author_warn():
     assert "| 作者卡：署名 | 通过 |" in result.stdout
     assert "| 作者卡：作者页 URL | WARN |" in result.stdout
     assert "| 子代理 draft-writer |" in result.stdout
+
+
+def test_agents_linked_in_project_claude_dir_pass(tmp_path):
+    """项目级安装：仓库 .claude/agents/ 里有指回 agents/ 的链接，算已装成子代理类型。"""
+    repo_copy = make_repo_copy(tmp_path)
+    project_agents_dir = repo_copy / ".claude" / "agents"
+    project_agents_dir.mkdir(parents=True)
+    for agent_name in AGENT_NAMES:
+        (project_agents_dir / f"{agent_name}.md").symlink_to(f"../../agents/{agent_name}.md")
+    env = {**FULL_ENV, "HOME": str(make_home(tmp_path, with_agents=False))}
+    result = run("--client-dir", str(FIXTURES / "client-ok"), env=env, script=repo_copy / SCRIPT_IN_SKILL)
+    assert result.returncode == 0, result.stdout + result.stderr
+    for agent_name in AGENT_NAMES:
+        assert f"| 子代理 {agent_name} | 通过 |" in result.stdout, agent_name
+
+
+def test_agents_only_in_home_dir_do_not_count(tmp_path):
+    """只认项目级安装：家目录 ~/.claude/agents/ 里有也不算，仓库 .claude/agents/ 没有就 WARN。"""
+    repo_copy = make_repo_copy(tmp_path)
+    env = {**FULL_ENV, "HOME": str(make_home(tmp_path, with_agents=True))}
+    result = run("--client-dir", str(FIXTURES / "client-ok"), env=env, script=repo_copy / SCRIPT_IN_SKILL)
+    assert result.returncode == 0, result.stdout + result.stderr
+    for agent_name in AGENT_NAMES:
+        assert f"| 子代理 {agent_name} | WARN |" in result.stdout, agent_name
+
+
+def test_run_through_symlinked_skill_dir_finds_real_repo(tmp_path):
+    """经软链接的 skill 目录运行（如 .claude/skills/checking-seo-setup），仓库根按链接背后的真实路径算，子代理和取数脚本不误报缺失。"""
+    repo_copy = make_repo_copy(tmp_path)
+    linked_skills_dir = tmp_path / "elsewhere" / ".claude" / "skills"
+    linked_skills_dir.mkdir(parents=True)
+    (linked_skills_dir / "checking-seo-setup").symlink_to(repo_copy / "skills" / "checking-seo-setup")
+    env = {**FULL_ENV, "HOME": str(make_home(tmp_path, with_agents=False))}
+    result = run("--client-dir", str(FIXTURES / "client-ok"),
+                 env=env, script=linked_skills_dir / "checking-seo-setup" / "scripts" / "check_setup.sh")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "| 子代理 draft-writer | 缺失 |" not in result.stdout
+    assert "| fetch_serp.sh -h | 通过 |" in result.stdout
 
 
 def test_missing_card_is_exit_3():

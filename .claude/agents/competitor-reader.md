@@ -1,0 +1,1 @@
+../../agents/competitor-reader.md
