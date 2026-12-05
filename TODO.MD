@@ -3,7 +3,6 @@
 ## 脚本
 
 - 冻结时没人查链接是否活着：外链在取材时核过，内链来自产品卡和已有内容卡，没验证。考虑脚本对 `07-冻结稿.html` 里每个链接发 HEAD，非 2xx 报出来（参考 claude-blog 的第 5 道门，2026-11-08）
-- check_setup.sh 第 60 行用 `pwd` 推仓库根，经 `~/.claude/skills/` 软链接运行时算成 `~/.claude`，三个子代理被误报"缺失"（退出码 3）。改 `pwd -P`，补软链接下运行的测试（2026-11-02，sweater-vest-outfits-for-men 发现）
 - fetch_serp.sh 摘要表"客户页面"同一个 URL 列了两次（AI 概览引用重复），jq 里加 `unique`
 - fetch_serp.sh 域名列从 `breadcrumb` 解析，Reddit、YouTube 这类结果的 breadcrumb 是"60+ comments · 2 years ago"，域名列就成了这串文字。改为 breadcrumb 不是 URL 时用 `website_name`（"Reddit · r/..."）或 AI 概览引用里的域名兜底。另外"排名"列用 `rank_absolute`，AI 概览、图片也占名次，前 10 名表只剩 7 条自然结果，第 8 条自然结果被挤掉；考虑按 `rank_group` 取前 10 条自然结果（2026-11-08，first-date-outfit-men 发现）
 - 扩题第 1 步：primary keyword 不在 DataForSEO Labs 词库时（suggestions/related 都 items 为空，退出码 4），skill 没写怎么办。本次用户选种子词 "sweater vest outfit men"（880/月）。待定：fetch_keywords.sh 退出码 4 时提示"种子词未收录"，SKILL.md 加一条"先 overview 查近义变体，换种子词，primary keyword 不变，种子词记进话题原料"

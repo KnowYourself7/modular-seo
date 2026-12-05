@@ -7,3 +7,6 @@ __pycache__/
 
 # 文章产物是使用者的工作区，不进仓库（CLAUDE.md）
 articles/
+
+# Claude Code 本机设置（可能含个人权限和路径），不进仓库；.claude/ 里的 skills、agents 链接要进仓库
+.claude/settings.local.json

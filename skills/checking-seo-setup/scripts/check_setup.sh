@@ -17,7 +17,8 @@ usage() {
     jq、curl                                  无 → 缺失，没有降级，停
     HTML 渲染：uv 在，或 python3 能 import markdown_it   都没有 → WARN，冻结时出不了 HTML，先装 uv 或 pip install markdown-it-py
     fetch_serp.sh / fetch_keywords.sh / fetch_competitor.sh / fetch_research.sh 跑 -h 退出 0 → 通过，否则缺失，停
-    子代理定义 agents/competitor-reader.md、draft-reviewer.md、draft-writer.md  仓库里有 → 通过；~/.claude/agents/ 没装 → WARN，派 general-purpose 时把定义当任务文本
+    子代理定义 agents/competitor-reader.md、draft-reviewer.md、draft-writer.md  仓库里没有 → 缺失，停；
+                                              仓库 .claude/agents/ 有同名链接 → 通过（只认项目级，不看 ~/.claude）；没有 → WARN，派 general-purpose 时把定义当任务文本
   客户卡（一客户一次）
     客户配置.md 文件存在                            无 → 缺失，没有降级，停，先跑 onboarding-seo-client
     客户配置：客户域名、location_code、language_code、device、行业库 非空且不是"待补"   否则缺失，停
@@ -58,10 +59,12 @@ if [[ -z "$client_dir" ]]; then
   exit 2
 fi
 
-script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-repo_root=$(cd "$script_dir/../../.." && pwd)
+# pwd -P 取链接背后的真实路径：经 .claude/skills/ 的软链接运行时，仓库根才不会算成 .claude
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+repo_root=$(cd "$script_dir/../../.." && pwd -P)
 writing_scripts="$repo_root/skills/writing-seo-articles/scripts"
 agents_dir="$repo_root/agents"
+project_agents_dir="$repo_root/.claude/agents"
 
 env_rows=()
 card_rows=()
@@ -116,10 +119,10 @@ for script_name in fetch_serp.sh fetch_keywords.sh fetch_competitor.sh fetch_res
 done
 for agent_name in competitor-reader draft-reviewer draft-writer; do
   if [[ -f "$agents_dir/$agent_name.md" ]]; then
-    if [[ -f "$HOME/.claude/agents/$agent_name.md" ]]; then
-      add_row env "子代理 $agent_name" 通过 "已安装为子代理类型"
+    if [[ -f "$project_agents_dir/$agent_name.md" ]]; then
+      add_row env "子代理 $agent_name" 通过 "已在仓库 .claude/agents/ 装成子代理类型"
     else
-      add_row env "子代理 $agent_name" WARN "没装成子代理类型：派 general-purpose 时把 agents/$agent_name.md 正文当任务文本"
+      add_row env "子代理 $agent_name" WARN "仓库 .claude/agents/ 没有：派 general-purpose 时把 agents/$agent_name.md 正文当任务文本"
     fi
   else
     add_row env "子代理 $agent_name" 缺失 "停，仓库里的 agents/$agent_name.md 缺失" block

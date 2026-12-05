@@ -54,6 +54,8 @@ shellcheck skills/*/scripts/*.sh
 
 每条只写哪几处绑在一起，具体的名字和取值看脚本 `--help`。
 
+- skill 和子代理是项目级的，不往 `~/.claude/` 装。`skills/`、`agents/` 下加、删、改名一个，同改 `.claude/skills/`、`.claude/agents/` 里的相对路径软链接；子代理名单还在 `check_setup.sh` 和它的测试里。
+
 - 阅读单格式（`agents/competitor-reader.md`）和 `score_gaps.py`：脚本按表头名和 "## 定位冲突" 这个标题名找内容。
 - 话题卡（`templates/话题卡.md`）和 `score_gaps.py`：脚本按位置读前三列，新列只能加在后面；"竞对共有"四个字不能改；类型名共识、焦点、覆盖在脚本、模板、`agents/draft-reviewer.md` 三处一致。
 - 评审的项目、级别、层、通过线只在 `agents/draft-reviewer.md` 定义。层的四个名字在评审定义、SKILL.md 检查与冻结第 3 步、`templates/评分单.md` 三处一致。

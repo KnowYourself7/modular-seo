@@ -68,6 +68,7 @@ AI 内容泛滥之后，只有提供了真正独家的信息，文章才有被�
 ```text
 skills/<skill>/        SKILL.md，加上各自的 scripts/、templates/、references/
 agents/                三个子代理的定义
+.claude/               项目级安装：skills/ 和 agents/ 的相对路径软链接
 tests/                 脚本的 pytest 测试和夹具
 docs/理论卡/           理论和方法，例如 jobs-to-be-done、attention-budget
 docs/规则卡/           每条规则为什么这么定、出处是什么
@@ -79,7 +80,7 @@ articles/<slug>/       文章产物，你的工作区，不进仓库
 ## 怎么用
 
 1. 装好命令行工具：`jq`、`curl`、`python3`，再装 `uv`（渲染 HTML 用）。
-2. 把 `skills/` 下的四个目录链接或复制到 `~/.claude/skills/`，把 `agents/` 下的三个文件链接或复制到 `~/.claude/agents/`。子代理没装时，skill 会把定义文件的正文交给通用子代理代跑。
+2. 在仓库根目录打开 Claude Code。四个 skill 和三个子代理是项目级的：仓库 `.claude/skills/`、`.claude/agents/` 里放着指回 `skills/`、`agents/` 的相对路径软链接，克隆下来就能用，不用往 `~/.claude/` 装任何东西。`checking-seo-setup` 的检查单里三个子代理显示"通过"就是装好了。
 3. 在 shell 里准备密钥：`DATAFORSEO_LOGIN`、`DATAFORSEO_PASSWORD` 取 SERP 和扩词，`FIRECRAWL_API_KEY` 抓竞对正文，`PERPLEXITY_API_KEY` 取二手材料。密钥走环境变量，不进仓库。
 4. 新客户先说"初始化客户 X"，跑 onboarding-seo-client，然后自己填好五张客户卡（客户信息卡、产品卡、买家卡、已有内容卡、作者卡）。
 5. 说"检查一下环境"，跑 checking-seo-setup，看检查单。

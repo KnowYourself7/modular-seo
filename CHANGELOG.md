@@ -7,6 +7,7 @@
 试跑 1（2026-10-31，what to wear on memorial day）记下 23 条问题。补丁的决定记在 `docs/决策记录.md`。SKILL.md 本次又加了约 40 行。拆 `references/` 让它回到 500 行内是下一步。
 
 ### Changed
+- skill 和子代理改成项目级安装（D063）：仓库加 `.claude/skills/`（四个 skill）、`.claude/agents/`（三个子代理），都是指回 `skills/`、`agents/` 的相对路径软链接，不再装到 `~/.claude/`。`check_setup.sh` 改查仓库 `.claude/agents/`，家目录里有也不算；仓库根改用 `pwd -P` 算，经软链接运行不再把子代理和取数脚本误报缺失；3 条测试。README "怎么用"第 2 步和目录、CLAUDE.md 同改。`.gitignore` 加 `.claude/settings.local.json`
 - README 对齐现状：共识线改成"不少于一半竞对"；各模块取什么数据按 SKILL.md 改；加子代理、脚本、目录、开发四节；安装步骤补命令行工具和 `agents/`；状态写两次试跑
 - `CLAUDE.md` 瘦身（D062）：125 行、约 1.6 万字节减到 91 行、约 6,800 字节。各脚本的命令清单删掉（`--help` 和 SKILL.md 里有），只留测试和静态检查；跨文件契约每条压成一行，只写哪几处绑在一起；会过期的名单（理论卡、references 文件、客户卡名）删掉，改指各目录 README；删掉指向已不存在的 `docs/博客写作工作流.md` 的一行。README 里指向它的一句同改
 
