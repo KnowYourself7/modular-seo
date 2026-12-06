@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# 测试用的假 curl，放进 PATH 最前面顶替真 curl，测试不碰网络。
+#   FAKE_CURL_BODY       给了就把这个文件复制到 -o 指定的位置，当作接口返回
+#   FAKE_CURL_HTTP_CODE  按 -w '%{http_code}' 打印的状态码，默认 200
+#   FAKE_CURL_ARGS_LOG   给了就把收到的参数一行一个追加进去，测试用它核对请求体
+
+received_args=("$@")
+response_file=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -o) response_file="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+
+if [[ -n "${FAKE_CURL_ARGS_LOG:-}" ]]; then
+  printf '%s\n' "${received_args[@]}" >> "$FAKE_CURL_ARGS_LOG"
+fi
+if [[ -n "$response_file" && -n "${FAKE_CURL_BODY:-}" ]]; then
+  cp "$FAKE_CURL_BODY" "$response_file"
+fi
+printf '%s' "${FAKE_CURL_HTTP_CODE:-200}"

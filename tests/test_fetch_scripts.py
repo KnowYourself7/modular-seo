@@ -1,11 +1,22 @@
-"""fetch_serp.sh / fetch_keywords.sh：不碰网络，只测参数校验和 -h。"""
+"""fetch_serp.sh / fetch_keywords.sh：不碰网络。取数路径用 tests/fake-bin/curl 顶替真 curl。"""
+import json
 import os
 import pathlib
+import re
 import subprocess
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 SCRIPTS = REPO / "skills/writing-seo-articles/scripts"
+FIXTURES = pathlib.Path(__file__).parent / "fixtures"
+FAKE_BIN = pathlib.Path(__file__).parent / "fake-bin"
 NO_KEY_ENV = {k: v for k, v in os.environ.items() if not k.startswith("DATAFORSEO_")}
+
+
+def fake_api_env(response_file, args_log):
+    """有密钥、PATH 最前面是假 curl：接口返回就是 response_file，收到的参数记进 args_log。"""
+    return {**NO_KEY_ENV, "DATAFORSEO_LOGIN": "x", "DATAFORSEO_PASSWORD": "y",
+            "PATH": f"{FAKE_BIN}:{os.environ['PATH']}",
+            "FAKE_CURL_BODY": str(response_file), "FAKE_CURL_ARGS_LOG": str(args_log)}
 
 
 def run(script, *args, env=None):
@@ -111,3 +122,90 @@ def test_fetch_serp_top10_has_domain_column_resolved_from_breadcrumb():
     assert "| 6 | https://google.com/goto?url=XYZ | gq.com | How to Wear a Sweater Vest |" in result.stdout
     assert "| 2 | https://a.com/post | a.com |" in result.stdout
     assert "| 客户页面 | 排名 6 https://google.com/goto?url=XYZ |" in result.stdout
+
+
+def test_fetch_serp_prints_cost_after_writing(tmp_path):
+    """取数成功后打印这次调用的费用，取返回里的 cost。"""
+    result = run("fetch_serp.sh", "--keyword", "sweater vest outfits for men", "--out", str(tmp_path / "00-serp.json"),
+                 env=fake_api_env(FIXTURES / "00-serp-live.json", tmp_path / "args.log"))
+    assert result.returncode == 0, result.stderr
+    assert f"写入 {tmp_path / '00-serp.json'}｜费用 0.004 USD" in result.stdout
+
+
+def test_fetch_serp_sends_load_async_ai_overview_only_when_asked(tmp_path):
+    """--load-async-ai-overview 才在请求体里带 load_async_ai_overview: true；不给就不带。"""
+    args_log = tmp_path / "args.log"
+    env = fake_api_env(FIXTURES / "00-serp-live.json", args_log)
+    result = run("fetch_serp.sh", "--keyword", "x", "--out", str(tmp_path / "a.json"), env=env)
+    assert result.returncode == 0, result.stderr
+    assert "load_async_ai_overview" not in args_log.read_text(encoding="utf-8")
+
+    args_log.unlink()
+    result = run("fetch_serp.sh", "--keyword", "x", "--out", str(tmp_path / "b.json"), "--load-async-ai-overview", env=env)
+    assert result.returncode == 0, result.stderr
+    assert re.search(r'"load_async_ai_overview"\s*:\s*true', args_log.read_text(encoding="utf-8"))
+
+
+def test_fetch_serp_writes_ai_overview_markdown_with_deduplicated_references(tmp_path):
+    """--ai-overview-out：AI 概览正文原样写成 Markdown，引用按 URL 去重列成表；打印一行字符数、引用数和写到哪。"""
+    ai_overview_file = tmp_path / "00-ai-overview.md"
+    result = run("fetch_serp.sh", "--keyword", "x", "--out", str(tmp_path / "00-serp.json"),
+                 "--ai-overview-out", str(ai_overview_file),
+                 env=fake_api_env(FIXTURES / "00-serp-live.json", tmp_path / "args.log"))
+    assert result.returncode == 0, result.stderr
+    serp = json.loads((FIXTURES / "00-serp-live.json").read_text(encoding="utf-8"))
+    overview_markdown = serp["tasks"][0]["result"][0]["items"][0]["markdown"]
+    assert f"AI 概览：正文 {len(overview_markdown)} 字符，引用 2 条｜写入 {ai_overview_file}" in result.stdout
+    text = ai_overview_file.read_text(encoding="utf-8")
+    assert text.startswith("# AI 概览：sweater vest outfits for men\n")
+    assert "取数日期 2026-12-01" in text
+    assert overview_markdown in text
+    assert "| 1 | How to Wear a Sweater Vest \\| GQ | https://www.gq.com/story/how-to-wear-a-sweater-vest |" in text
+    assert "| 2 | Sweater Vest Outfits | https://example.com/blogs/guides/sweater-vest-outfits |" in text
+    assert text.count("https://www.gq.com/story/how-to-wear-a-sweater-vest") == 1
+
+
+def test_fetch_serp_summarize_can_write_ai_overview_offline(tmp_path):
+    """--summarize 加 --ai-overview-out：不碰网络，从已有文件写出 AI 概览正文。"""
+    ai_overview_file = tmp_path / "00-ai-overview.md"
+    result = run("fetch_serp.sh", "--summarize", str(FIXTURES / "00-serp-live.json"),
+                 "--ai-overview-out", str(ai_overview_file), env=NO_KEY_ENV)
+    assert result.returncode == 0, result.stderr
+    assert "AI 概览：正文" in result.stdout
+    assert "### Key Outfit Formulas" in ai_overview_file.read_text(encoding="utf-8")
+
+
+def test_fetch_serp_ai_overview_line_when_absent_or_not_loaded(tmp_path):
+    """没有 AI 概览写"无"，不写文件；有但异步没加载（没正文）时提示加 --load-async-ai-overview 重跑。"""
+    ai_overview_file = tmp_path / "00-ai-overview.md"
+    serp = json.loads((FIXTURES / "00-serp-live.json").read_text(encoding="utf-8"))
+    items = serp["tasks"][0]["result"][0]["items"]
+
+    without_overview = tmp_path / "without.json"
+    without_overview.write_text(json.dumps({**serp, "tasks": [{**serp["tasks"][0], "result": [
+        {**serp["tasks"][0]["result"][0], "items": items[1:]}]}]}), encoding="utf-8")
+    result = run("fetch_serp.sh", "--summarize", str(without_overview), "--ai-overview-out", str(ai_overview_file), env=NO_KEY_ENV)
+    assert result.returncode == 0, result.stderr
+    assert "AI 概览：无" in result.stdout
+    assert not ai_overview_file.exists()
+
+    not_loaded = tmp_path / "not-loaded.json"
+    async_item = {"type": "ai_overview", "rank_absolute": 1, "asynchronous_ai_overview": True}
+    not_loaded.write_text(json.dumps({**serp, "tasks": [{**serp["tasks"][0], "result": [
+        {**serp["tasks"][0]["result"][0], "items": [async_item, *items[1:]]}]}]}), encoding="utf-8")
+    result = run("fetch_serp.sh", "--summarize", str(not_loaded), "--ai-overview-out", str(ai_overview_file), env=NO_KEY_ENV)
+    assert result.returncode == 0, result.stderr
+    assert "AI 概览：有，正文没取到（异步加载），要正文加 --load-async-ai-overview 重跑" in result.stdout
+    assert not ai_overview_file.exists()
+
+
+def test_fetch_keywords_prints_cost(tmp_path):
+    """fetch_keywords.sh 成功那一行带上这次调用的费用。"""
+    response_file = tmp_path / "response.json"
+    response_file.write_text(json.dumps({"status_code": 20000, "cost": 0.0132, "tasks": [
+        {"status_code": 20000, "cost": 0.0132, "result": [{"items": [{"keyword": "a"}, {"keyword": "b"}]}]}]}), encoding="utf-8")
+    out_file = tmp_path / "00-keywords-suggestions.json"
+    result = run("fetch_keywords.sh", "--keyword", "x", "--kind", "suggestions", "--out", str(out_file),
+                 env=fake_api_env(response_file, tmp_path / "args.log"))
+    assert result.returncode == 0, result.stderr
+    assert f"｜suggestions 2 条｜费用 0.0132 USD｜写入 {out_file}" in result.stdout

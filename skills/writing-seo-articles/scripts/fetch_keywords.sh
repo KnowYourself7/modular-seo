@@ -23,7 +23,7 @@ usage() {
   overview     POST /v3/dataforseo_labs/google/keyword_overview/live，给 --keywords-file 里的词补搜索量和意图。
                一次最多 700 个词，超过只送前 700 并提示；超过 80 字符或 10 个单词的词接口拒收，脚本跳过并在 stderr 报数。
                库里没有的词返回里直接没有，不收费。成功时打印：送了几个、返回几个、未收录几个。
-  不取 keyword_ideas，那是选题用的。成功时打印一行：取数日期、条数、文件。
+  不取 keyword_ideas，那是选题用的。成功时打印一行：取数日期、条数、费用（取返回的 cost，USD）、文件。
 
 退出码：
   0  成功
@@ -133,10 +133,11 @@ if [[ "$http_code" != "200" || "$task_status" != "20000" ]]; then
 fi
 
 item_count=$(jq '[.tasks[0].result[0].items[]?] | length' "$out_file")
+cost=$(jq -r '.cost // .tasks[0].cost // "未知"' "$out_file")
 if [[ "$kind" == overview ]]; then
-  echo "取数日期 $(date +%Y-%m-%d)｜overview 送 $sent_count 个、返回 $item_count 个、未收录 $((sent_count - item_count)) 个｜写入 $out_file"
+  echo "取数日期 $(date +%Y-%m-%d)｜overview 送 $sent_count 个、返回 $item_count 个、未收录 $((sent_count - item_count)) 个｜费用 $cost USD｜写入 $out_file"
 else
-  echo "取数日期 $(date +%Y-%m-%d)｜$kind $item_count 条｜写入 $out_file"
+  echo "取数日期 $(date +%Y-%m-%d)｜$kind $item_count 条｜费用 $cost USD｜写入 $out_file"
 fi
 
 if [[ "$item_count" -eq 0 ]]; then

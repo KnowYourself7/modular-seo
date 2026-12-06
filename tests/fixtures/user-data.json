@@ -1,0 +1,17 @@
+{
+  "status_code": 20000,
+  "cost": 0,
+  "tasks": [
+    {
+      "status_code": 20000,
+      "status_message": "Ok.",
+      "cost": 0,
+      "result": [
+        {
+          "login": "test",
+          "money": {"total": 50, "balance": 12.34}
+        }
+      ]
+    }
+  ]
+}

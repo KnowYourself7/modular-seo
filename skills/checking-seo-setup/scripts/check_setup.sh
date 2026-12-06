@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 开工前检查：环境（密钥、工具、脚本、子代理定义）、客户配置（在不在、五个字段）和客户卡（五张在不在、知识卡目录在不在、必填字段、待补计数）。
+# 开工前检查：环境（密钥、DataForSEO 余额、工具、脚本、子代理定义）、客户配置（在不在、五个字段）和客户卡（五张在不在、知识卡目录在不在、必填字段、待补计数）。
 # 只检查不生成。运行 --help 看用法、检查项和退出码。
 
 set -uo pipefail
@@ -15,6 +15,10 @@ usage() {
     FIRECRAWL_API_KEY                         无 → 缺失，没有降级，停，先 export
     PERPLEXITY_API_KEY                        无 → 缺失，没有降级，停，先 export
     jq、curl                                  无 → 缺失，没有降级，停
+    DataForSEO 余额                           密钥、jq、curl 都在才查：GET /v3/appendix/user_data（不收费），读 money.balance
+                                              大于 0 → 通过，说明列写余额；等于或小于 0 → 缺失，停，先充值
+                                              HTTP 401 或任务状态 401xx → 缺失，停，密钥不对
+                                              连不上或别的错 → WARN，说明列写 HTTP 状态码
     HTML 渲染：uv 在，或 python3 能 import markdown_it   都没有 → WARN，冻结时出不了 HTML，先装 uv 或 pip install markdown-it-py
     fetch_serp.sh / fetch_keywords.sh / fetch_competitor.sh / fetch_research.sh 跑 -h 退出 0 → 通过，否则缺失，停
     子代理定义 agents/competitor-reader.md、draft-reviewer.md、draft-writer.md  仓库里没有 → 缺失，停；
@@ -40,7 +44,7 @@ usage() {
   0  全部通过（WARN 和信息不算）
   1  有缺失，但都有降级路径
   2  参数错误
-  3  有没有降级路径的缺失（密钥、jq、curl、脚本、客户配置、客户卡文件、署名或职务）
+  3  有没有降级路径的缺失（密钥、余额、jq、curl、脚本、客户配置、客户卡文件、署名或职务）
 USAGE
 }
 
@@ -105,6 +109,34 @@ for tool in jq curl; do
     add_row env "$tool" 缺失 "停，先安装" block
   fi
 done
+# DataForSEO 余额：appendix/user_data 不收费，顺带验证密钥真能用
+check_dataforseo_balance() {
+  local response_file http_code task_status balance status_message
+  response_file=$(mktemp)
+  http_code=$(curl -sS --max-time 15 -o "$response_file" -w '%{http_code}' \
+    -u "$DATAFORSEO_LOGIN:$DATAFORSEO_PASSWORD" \
+    "https://api.dataforseo.com/v3/appendix/user_data" 2>/dev/null)
+  [[ -n "$http_code" ]] || http_code="000"
+  task_status=$(jq -r '.tasks[0].status_code // .status_code // ""' "$response_file" 2>/dev/null)
+  balance=$(jq -r '.tasks[0].result[0].money.balance // ""' "$response_file" 2>/dev/null)
+  status_message=$(jq -r '.tasks[0].status_message // .status_message // ""' "$response_file" 2>/dev/null)
+  rm -f "$response_file"
+  if [[ "$http_code" == "401" || "$task_status" == 401* ]]; then
+    add_row env "DataForSEO 余额" 缺失 "停，密钥不对：核对 DATAFORSEO_LOGIN、DATAFORSEO_PASSWORD（${status_message}）" block
+  elif [[ "$http_code" == "200" && "$task_status" == "20000" && -n "$balance" ]]; then
+    if awk -v value="$balance" 'BEGIN { exit !(value > 0) }'; then
+      add_row env "DataForSEO 余额" 通过 "${balance} USD"
+    else
+      add_row env "DataForSEO 余额" 缺失 "停，余额 ${balance} USD，先充值" block
+    fi
+  else
+    add_row env "DataForSEO 余额" WARN "没查到（HTTP ${http_code}${status_message:+，${status_message}}）：取数报错时再查"
+  fi
+}
+if [[ -n "${DATAFORSEO_LOGIN:-}" && -n "${DATAFORSEO_PASSWORD:-}" ]] \
+   && command -v jq >/dev/null 2>&1 && command -v curl >/dev/null 2>&1; then
+  check_dataforseo_balance
+fi
 if command -v uv >/dev/null 2>&1 || python3 -c "import markdown_it" >/dev/null 2>&1; then
   add_row env "HTML 渲染（uv 或 markdown-it-py）" 通过 "冻结时跑 render_html.py"
 else
