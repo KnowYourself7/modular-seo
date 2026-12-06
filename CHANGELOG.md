@@ -7,6 +7,8 @@
 试跑 1（2026-10-31，what to wear on memorial day）记下 23 条问题。补丁的决定记在 `docs/决策记录.md`。SKILL.md 本次又加了约 40 行。拆 `references/` 让它回到 500 行内是下一步。
 
 ### Changed
+- 原子笔记集中到 `docs/notes/`：《二手资料信息增益笔记》《搜索任务分类笔记》从 `docs/` 根挪入，新增《提示词去冗余笔记》（D064 的五种冗余和改前改后）。CLAUDE.md "文档放哪"加一行
+- writing-seo-articles SKILL.md 瘦身（D064），773 行减到 742 行，规则和流程不变：用户旅程六步表挪到 `references/用户旅程表.md`（定位第二步读），元信息合同表挪到 `references/元信息合同表.md`（大纲第 5 步读）；用词表共识 / 焦点 / 覆盖话题、JTBD 旅程、增益位置五行只留定义，规则留在聚焦和大纲；实体 / 属性的解释、"最多 3 个"、客户配置锁定、"不手翻"等重复处各留一处；扩题五种来源表改成指向 `extract_demand_sources.sh --help` 一句；取材清单示例减到两行；开工前提两处三连否定改写成正面指令加一句动机；删掉替脚本解释算法的句子（commodity gap）、"每轮措辞一样"、"不许带着旧评分往下走"、写手回复格式的完成标准（写手定义已有）。planning-seo-topics 的出处、规则卡 `用户旅程.md` 的 applied_in、`docs/规则卡/README.md`、CLAUDE.md 写 skill 的约定同改
 - skill 和子代理改成项目级安装（D063）：仓库加 `.claude/skills/`（四个 skill）、`.claude/agents/`（三个子代理），都是指回 `skills/`、`agents/` 的相对路径软链接，不再装到 `~/.claude/`。`check_setup.sh` 改查仓库 `.claude/agents/`，家目录里有也不算；仓库根改用 `pwd -P` 算，经软链接运行不再把子代理和取数脚本误报缺失；3 条测试。README "怎么用"第 2 步和目录、CLAUDE.md 同改。`.gitignore` 加 `.claude/settings.local.json`
 - README 对齐现状：共识线改成"不少于一半竞对"；各模块取什么数据按 SKILL.md 改；加子代理、脚本、目录、开发四节；安装步骤补命令行工具和 `agents/`；状态写两次试跑
 - `CLAUDE.md` 瘦身（D062）：125 行、约 1.6 万字节减到 91 行、约 6,800 字节。各脚本的命令清单删掉（`--help` 和 SKILL.md 里有），只留测试和静态检查；跨文件契约每条压成一行，只写哪几处绑在一起；会过期的名单（理论卡、references 文件、客户卡名）删掉，改指各目录 README；删掉指向已不存在的 `docs/博客写作工作流.md` 的一行。README 里指向它的一句同改
