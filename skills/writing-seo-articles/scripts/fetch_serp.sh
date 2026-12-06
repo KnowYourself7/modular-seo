@@ -19,7 +19,7 @@ usage() {
   成功后打印两张 Markdown 表，SERP 摘要直接抄：
     摘要表  | 项 | 值 |：取数日期、自然结果条数、功能（items 的 type 去重）、客户页面
             客户页面：--client-domain 出现在自然结果或 AI 概览引用里的 URL；都没有写"无"；没给参数写"没给 --client-domain"
-    前 10 名表  | 排名 | URL | 域名 | 标题 | 描述 | 类型 | 格式 |：只列 type 为 organic 且 rank_absolute ≤ 10 的，
+    前 10 名表  | 排名 | URL | 域名 | 标题 | 描述 | 页面类型 | 文章类型 |：只列 type 为 organic 且 rank_absolute ≤ 10 的，
             后两列留空给模型填。标题和描述里的竖线转义成 \|
             域名：去掉 www. 的主机名。URL 是 google.com/goto 跳转链接时 JSON 的 domain 是 google.com，
             真实主机名在 breadcrumb 第一段（"https://www.gq.com › Style"），从那里取；客户页面的判断也看 breadcrumb
@@ -81,7 +81,7 @@ print_summary() {
   echo "| 功能 | $features |"
   echo "| 客户页面 | $client_row |"
   echo
-  echo "| 排名 | URL | 域名 | 标题 | 描述 | 类型 | 格式 |"
+  echo "| 排名 | URL | 域名 | 标题 | 描述 | 页面类型 | 文章类型 |"
   echo "|---|---|---|---|---|---|---|"
   jq -r '
     def esc: (. // "") | gsub("\\|"; "\\|") | gsub("\n"; " ");
