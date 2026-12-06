@@ -1,0 +1,45 @@
+{
+  "status_code": 20000,
+  "cost": 0.004,
+  "tasks": [
+    {
+      "status_code": 20000,
+      "status_message": "Ok.",
+      "cost": 0.004,
+      "result": [
+        {
+          "keyword": "sweater vest outfits for men",
+          "datetime": "2026-12-01 08:00:00 +00:00",
+          "items": [
+            {
+              "type": "ai_overview",
+              "rank_absolute": 1,
+              "asynchronous_ai_overview": false,
+              "markdown": "Sweater vests work for casual and smart-casual looks.\n\n### Key Outfit Formulas\n\n- **Casual:** vest over a white tee with straight jeans.",
+              "references": [
+                {"url": "https://www.gq.com/story/how-to-wear-a-sweater-vest", "title": "How to Wear a Sweater Vest | GQ"}
+              ],
+              "items": [
+                {
+                  "type": "ai_overview_element",
+                  "references": [
+                    {"url": "https://www.gq.com/story/how-to-wear-a-sweater-vest", "title": "How to Wear a Sweater Vest | GQ"},
+                    {"url": "https://example.com/blogs/guides/sweater-vest-outfits", "title": "Sweater Vest Outfits"}
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "organic",
+              "rank_absolute": 2,
+              "url": "https://a.com/post",
+              "domain": "a.com",
+              "title": "A title",
+              "description": "A desc"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

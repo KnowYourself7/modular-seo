@@ -29,6 +29,10 @@ usage() {
 两种模式：
   默认      输出原料表（stdout，Markdown）：
             1. 核心词一行：搜索量、意图（来自 seed_keyword_data，没有则写"未取到"）
+               核心词逐月一行：seed_keyword_data.keyword_info.monthly_searches 按旧到新列（接口给的是新的在前），
+               没有就写"核心词逐月：未取到"，下一行不出
+               季节词一行：最高月搜索量不低于最低月的 2 倍（或最低月为 0）记"是"，否则"否"；
+               写旺季、淡季的月份和量，以及最高是最低的几倍（保留一位小数）
             2. 原料表：| 来源 | 词 / 问题 | 搜索量 | 意图 |
                来源取值：PAA、相关搜索、扩词、相关词、相关词子项；同一来源内按搜索量降序，
                PAA 和相关搜索保持 SERP 原顺序，相关词子项按字母序
@@ -111,9 +115,23 @@ fi
 if [[ -n "$suggestions_file" ]]; then
   jq -r '
     def results: if has("tasks") then .tasks[0].result else [.] end;
+    def two_digits: tostring | if length < 2 then "0" + . else . end;
     [results[] | .seed_keyword_data? // empty][0] as $seed
     | if $seed == null then "核心词：seed_keyword_data 未取到"
-      else "核心词：\($seed.keyword)｜搜索量 \($seed.keyword_info.search_volume // "-")｜意图 \($seed.search_intent_info.main_intent // "-")"
+      else
+        "核心词：\($seed.keyword)｜搜索量 \($seed.keyword_info.search_volume // "-")｜意图 \($seed.search_intent_info.main_intent // "-")",
+        ([$seed.keyword_info.monthly_searches[]? | select(.search_volume != null)] | sort_by(.year, .month)) as $months
+        | if ($months | length) == 0 then "核心词逐月：未取到"
+          else
+            "核心词逐月（旧→新）：" + ($months | map("\(.year)-\(.month | two_digits) \(.search_volume)") | join("、")),
+            (($months | map(.search_volume) | max) as $peak
+             | ($months | map(.search_volume) | min) as $trough
+             | ($months | map(select(.search_volume == $peak) | .month | tostring) | join("、")) as $peak_months
+             | ($months | map(select(.search_volume == $trough) | .month | tostring) | join("、")) as $trough_months
+             | (if $trough == 0 then $peak > 0 else $peak >= 2 * $trough end) as $is_seasonal
+             | "季节词：\(if $is_seasonal then "是" else "否" end)｜旺季 \($peak_months) 月（\($peak)）｜淡季 \($trough_months) 月（\($trough)）｜"
+               + (if $trough == 0 then "最低月为 0" else "最高是最低的 \(($peak / $trough * 10 | round) / 10) 倍" end))
+          end
       end' "$suggestions_file"
 else
   echo "核心词：扩词未取到"

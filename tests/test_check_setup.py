@@ -1,4 +1,5 @@
-"""check_setup.sh：只检查客户卡和环境，不碰网络。"""
+"""check_setup.sh：只检查客户卡和环境，不碰网络。查余额的 curl 由 tests/fake-bin/curl 顶替。"""
+import json
 import os
 import pathlib
 import shutil
@@ -8,9 +9,13 @@ REPO = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "skills/checking-seo-setup/scripts/check_setup.sh"
 SCRIPT_IN_SKILL = pathlib.Path("skills/checking-seo-setup/scripts/check_setup.sh")
 FIXTURES = pathlib.Path(__file__).parent / "fixtures"
+FAKE_BIN = pathlib.Path(__file__).parent / "fake-bin"
 AGENT_NAMES = ("competitor-reader", "draft-reviewer", "draft-writer")
-BASE_ENV = {k: v for k, v in os.environ.items() if not k.startswith(("DATAFORSEO_", "FIRECRAWL_", "PERPLEXITY_"))}
-FULL_ENV = {**BASE_ENV, "DATAFORSEO_LOGIN": "x", "DATAFORSEO_PASSWORD": "y", "FIRECRAWL_API_KEY": "z", "PERPLEXITY_API_KEY": "p"}
+BASE_ENV = {k: v for k, v in os.environ.items()
+            if not k.startswith(("DATAFORSEO_", "FIRECRAWL_", "PERPLEXITY_", "FAKE_CURL_"))}
+BASE_ENV["PATH"] = f"{FAKE_BIN}:{os.environ['PATH']}"
+FULL_ENV = {**BASE_ENV, "DATAFORSEO_LOGIN": "x", "DATAFORSEO_PASSWORD": "y", "FIRECRAWL_API_KEY": "z", "PERPLEXITY_API_KEY": "p",
+            "FAKE_CURL_BODY": str(FIXTURES / "user-data.json")}
 
 
 def run(*args, env, script=SCRIPT):
@@ -47,6 +52,43 @@ def test_missing_keys_is_exit_3_stop():
     assert "| DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD | 缺失 | 停" in result.stdout
     assert "| FIRECRAWL_API_KEY | 缺失 | 停" in result.stdout
     assert "| PERPLEXITY_API_KEY | 缺失 | 停" in result.stdout
+    assert "DataForSEO 余额" not in result.stdout   # 没密钥不查余额
+
+
+def test_dataforseo_balance_is_reported():
+    """密钥齐了查一次余额（appendix/user_data，不收费），余额大于 0 算通过，值写进说明列。"""
+    result = run("--client-dir", str(FIXTURES / "client-ok"), env=FULL_ENV)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "| DataForSEO 余额 | 通过 | 12.34 USD |" in result.stdout
+
+
+def test_dataforseo_zero_balance_is_stop(tmp_path):
+    user_data = json.loads((FIXTURES / "user-data.json").read_text(encoding="utf-8"))
+    user_data["tasks"][0]["result"][0]["money"]["balance"] = 0
+    empty_account = tmp_path / "user-data.json"
+    empty_account.write_text(json.dumps(user_data), encoding="utf-8")
+    result = run("--client-dir", str(FIXTURES / "client-ok"), env={**FULL_ENV, "FAKE_CURL_BODY": str(empty_account)})
+    assert result.returncode == 3, result.stdout + result.stderr
+    assert "| DataForSEO 余额 | 缺失 | 停，余额 0 USD，先充值" in result.stdout
+
+
+def test_dataforseo_wrong_credentials_is_stop(tmp_path):
+    unauthorized = tmp_path / "unauthorized.json"
+    unauthorized.write_text(json.dumps({"status_code": 40100, "status_message": "You are not authorized to access this resource."}),
+                            encoding="utf-8")
+    result = run("--client-dir", str(FIXTURES / "client-ok"),
+                 env={**FULL_ENV, "FAKE_CURL_BODY": str(unauthorized), "FAKE_CURL_HTTP_CODE": "401"})
+    assert result.returncode == 3, result.stdout + result.stderr
+    assert "| DataForSEO 余额 | 缺失 | 停，密钥不对：核对 DATAFORSEO_LOGIN、DATAFORSEO_PASSWORD" in result.stdout
+
+
+def test_dataforseo_unreachable_is_warn_only():
+    """连不上（curl 打出 000）只 WARN：断网时其余检查照常给结果。"""
+    env = {**FULL_ENV, "FAKE_CURL_HTTP_CODE": "000"}
+    del env["FAKE_CURL_BODY"]
+    result = run("--client-dir", str(FIXTURES / "client-ok"), env=env)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "| DataForSEO 余额 | WARN | 没查到（HTTP 000）" in result.stdout
 
 
 def test_all_present_is_exit_0_with_author_warn():
