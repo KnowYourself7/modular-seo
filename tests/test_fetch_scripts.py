@@ -107,7 +107,7 @@ def test_fetch_serp_top10_has_domain_column_resolved_from_breadcrumb():
     result = run("fetch_serp.sh", "--summarize", str(fixtures / "00-serp-organic.json"),
                  "--client-domain", "gq.com", env=NO_KEY_ENV)
     assert result.returncode == 0, result.stderr
-    assert "| 排名 | URL | 域名 | 标题 | 描述 | 类型 | 格式 |" in result.stdout
+    assert "| 排名 | URL | 域名 | 标题 | 描述 | 页面类型 | 文章类型 |" in result.stdout
     assert "| 6 | https://google.com/goto?url=XYZ | gq.com | How to Wear a Sweater Vest |" in result.stdout
     assert "| 2 | https://a.com/post | a.com |" in result.stdout
     assert "| 客户页面 | 排名 6 https://google.com/goto?url=XYZ |" in result.stdout
