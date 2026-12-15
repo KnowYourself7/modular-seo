@@ -178,3 +178,50 @@ def test_sentence_rhythm_skips_hint_for_short_drafts_and_ignores_lists_and_resou
     assert result.returncode == 0, result.stdout
     assert "句子长短：2 句" in result.stdout
     assert "提示" not in result.stdout
+
+
+def test_check_prev_reports_no_loss_when_internal_urls_and_numbers_preserved(tmp_path):
+    prev = write_markdown(
+        tmp_path,
+        "06-草稿-R1.md",
+        "A 55% linen blend at 180 GSM handles 30°C and shrinks 2–3%.\n\n"
+        "See [linen shirts](https://client.com/collections/linen) and [guide](/blogs/linen).\n\n"
+        "![weave](/images/a.png)\n",
+    )
+    curr = write_markdown(
+        tmp_path,
+        "06-草稿.md",
+        "A 55% linen blend at 180gsm handles 30°C and shrinks 2-3%.\n\n"
+        "See [our linen](https://client.com/collections/linen) and [guide](/blogs/linen).\n\n"
+        "![weave](/images/b.png)\n",
+    )
+    result = run_draft_stats("--check", str(curr), "--budget", "500", "--client-domain", "client.com", "--prev", str(prev))
+    assert result.returncode == 0, result.stdout
+    assert "改稿核对（对照 06-草稿-R1.md，只列不判）：站内 URL 与带单位数字无缺失" in result.stdout
+
+
+def test_check_prev_flags_dropped_internal_url_and_numbers_without_failing(tmp_path):
+    prev = write_markdown(
+        tmp_path,
+        "06-草稿-R1.md",
+        "A 55% linen blend at 180 GSM costs $45 with UPF 50+ protection.\n\n"
+        "See [linen shirts](https://client.com/collections/linen).\n\n"
+        "## Resources\n\n- [Old](https://client.com/ignored) 99%\n",
+    )
+    curr = write_markdown(
+        tmp_path,
+        "06-草稿.md",
+        "A lightweight linen blend costs $45 with UPF 50+ protection.\n",
+    )
+    result = run_draft_stats("--check", str(curr), "--budget", "500", "--client-domain", "client.com", "--prev", str(prev))
+    assert result.returncode == 0, result.stdout
+    assert "缺失站内 URL（1）：https://client.com/collections/linen" in result.stdout
+    assert "55%" in result.stdout and "180 GSM" in result.stdout
+    assert "ignored" not in result.stdout and "99%" not in result.stdout
+    assert "结论：通过" in result.stdout
+
+
+def test_check_prev_missing_file_exits_two(tmp_path):
+    curr = write_markdown(tmp_path, "06-草稿.md", "Plain text.")
+    result = run_draft_stats("--check", str(curr), "--budget", "500", "--prev", str(tmp_path / "missing.md"))
+    assert result.returncode == 2
