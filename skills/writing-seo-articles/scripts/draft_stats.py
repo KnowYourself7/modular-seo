@@ -6,8 +6,9 @@
       聚焦第 7 步。打印每篇正文词数、中位数、目标篇幅，表原样贴进组件卡"篇幅"节。
       只传博客类竞对（SERP 摘要前 10 名表页面类型为博客的那几篇）。
   draft_stats.py --check <草稿.md> --budget <目标篇幅> [--client-domain <客户域名>]
-                 [--no-link-domains <域名,域名>] [--max-external-links 5]
-      写作第 2 步。打印正文词数、含问句的段落、正文外部链接、重复小标签、研究方法词、问句标题、句子长短，判断过不过。
+                 [--no-link-domains <域名,域名>] [--max-external-links 5] [--prev <改前草稿.md>]
+      写作第 2 步及改稿后核对。打印正文词数、含问句的段落、正文外部链接、重复小标签、研究方法词、问句标题、句子长短，判断过不过；
+      传 --prev 时额外对照改前版本，列出缺失的站内 URL 和带单位数字（只列不判，供核对是否误删）。
 
 正文词数：去掉 YAML frontmatter、HTML 注释、图片（含 alt）、链接网址（保留锚文字）、裸网址、
   表格分隔行后，按英文词计。表格单元格、标题、列表都算。竞对文件的 word_count 字段含这些噪声，不用它。
@@ -53,6 +54,17 @@ RESEARCH_WORDS = ("meta-analysis", "preregistered", "participants", "sample size
 
 WORD_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9'’-]*")
 SENTENCE_END_PATTERN = re.compile(r"(?<=[.!?])[\"”’)]*\s+")
+MEASURED_NUMBER_PATTERN = re.compile(
+    r"(?:"
+    r"[$£€]\d+(?:,\d{3})*(?:\.\d+)?(?:\s*[-–—]\s*[$£€]?\d+(?:,\d{3})*(?:\.\d+)?)?"
+    r"|\b(?:UPF|SPF)\s*\d+\+?"
+    r"|\b\d+(?:,\d{3})*(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:,\d{3})*(?:\.\d+)?)?\s*%"
+    r"|\b\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?\s*(?:°\s*[CF]\b|g/m²)"
+    r"|\b\d+(?:,\d{3})*(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:,\d{3})*(?:\.\d+)?)?\s*"
+    r"(?:gsm|g/m2|oz|lbs?|kg|mm|cm|inch(?:es)?|ft|mins?|minutes?|hrs?|hours?|days?|weeks?|months?|years?|washes?)\b"
+    r")",
+    flags=re.I,
+)
 
 
 def strip_frontmatter(text):
@@ -104,6 +116,42 @@ def host_in_domain(host, domain):
 def external_links(text, client_domain):
     links = re.findall(r"\]\((https?://[^)\s]+)\)", body_before_resources(text))
     return [url for url in links if not host_in_domain(link_host(url), client_domain)]
+
+
+def internal_links(text, client_domain):
+    body = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", body_before_resources(text))
+    urls = re.findall(r"\]\(((?:https?://|/)[^)\s]+)\)", body)
+    if not client_domain:
+        return urls
+    return [url for url in urls if url.startswith("/") or host_in_domain(link_host(url), client_domain)]
+
+
+def measured_numbers(text):
+    clean = denoise(body_before_resources(text))
+    items = {}
+    for match in MEASURED_NUMBER_PATTERN.findall(clean):
+        key = re.sub(r"\s+", "", match.strip().lower()).replace("–", "-").replace("—", "-")
+        items.setdefault(key, match.strip())
+    return items
+
+
+def diff_prev_lines(prev_path_text, curr_text, client_domain):
+    prev_path, prev_text = read_file(prev_path_text)
+    prev_urls = set(internal_links(prev_text, client_domain))
+    curr_urls = set(internal_links(curr_text, client_domain))
+    missing_urls = sorted(prev_urls - curr_urls)
+    prev_nums = measured_numbers(prev_text)
+    curr_nums = measured_numbers(curr_text)
+    missing_nums = [prev_nums[k] for k in prev_nums if k not in curr_nums]
+    url_label = "站内 URL" if client_domain else "正文 URL"
+    if not missing_urls and not missing_nums:
+        return [f"- 改稿核对（对照 {prev_path.name}，只列不判）：{url_label} 与带单位数字无缺失"]
+    lines = [f"- 改稿核对（对照 {prev_path.name}，只列不判）："]
+    if missing_urls:
+        lines.append(f"  - 缺失{url_label}（{len(missing_urls)}）：{'、'.join(missing_urls)} 提示：核对是否误删")
+    if missing_nums:
+        lines.append(f"  - 缺失数字/参数（{len(missing_nums)}）：{'、'.join(missing_nums)} 提示：核对是否误删")
+    return lines
 
 
 def links_to_no_link_domains(urls, no_link_domains):
@@ -176,7 +224,7 @@ def report_target(paths):
     return 0
 
 
-def report_check(path_text, budget, client_domain=None, no_link_domains=(), max_external_links=MAX_EXTERNAL_LINKS):
+def report_check(path_text, budget, client_domain=None, no_link_domains=(), max_external_links=MAX_EXTERNAL_LINKS, prev_path=None):
     _, text = read_file(path_text)
     count = body_word_count(text)
     paragraphs = prose_paragraphs(text)
@@ -210,6 +258,9 @@ def report_check(path_text, budget, client_domain=None, no_link_domains=(), max_
     for heading in headings:
         print(f"  - {heading}")
     print(sentence_rhythm_line(sentence_word_counts(text)))
+    if prev_path:
+        for line in diff_prev_lines(prev_path, text, client_domain):
+            print(line)
     passed = word_ok and question_ok and link_ok and label_ok
     print(f"\n结论：{'通过' if passed else '不过'}")
     return 0 if passed else 1
@@ -224,13 +275,14 @@ def main():
     parser.add_argument("--client-domain", help="客户域名，用来区分站内链接；不给就跳过外部链接检查")
     parser.add_argument("--no-link-domains", default="", help="正文里不该链的域名，逗号分：竞对和媒体")
     parser.add_argument("--max-external-links", type=int, default=MAX_EXTERNAL_LINKS, help="正文外部链接的上限")
+    parser.add_argument("--prev", metavar="改前草稿", help="对照改前草稿，列出缺失的站内 URL 和带单位数字（只列不判）")
     args = parser.parse_args()
     if args.target:
         sys.exit(report_target(args.target))
     if args.budget is None:
         parser.error("--check 要配 --budget")
     no_link_domains = [domain.strip() for domain in args.no_link_domains.split(",") if domain.strip()]
-    sys.exit(report_check(args.check, args.budget, args.client_domain, no_link_domains, args.max_external_links))
+    sys.exit(report_check(args.check, args.budget, args.client_domain, no_link_domains, args.max_external_links, args.prev))
 
 
 if __name__ == "__main__":
