@@ -1,6 +1,6 @@
 ---
 name: writing-seo-articles
-description: Use when the user wants one SEO blog article written for a chosen primary keyword, or any step of that work for one article:search intent analysis for one keyword, SERP or competitor research, an article outline, a draft review, or a pre-publish check. Triggers include 写博客, 写一篇文章, SEO 文章, 搜索意图, 大纲, 竞对分析 and 发布检查, even without the word SEO. Not for planning topics across a product line. For that, use planning-seo-topics.
+description: Use when the user wants one SEO blog article written for a chosen primary keyword, or any single step of it:search intent, SERP or competitor research, outline, draft review, pre-publish check. Triggers (with or without the word SEO):写博客, 写一篇文章, SEO 文章, 搜索意图, 大纲, 竞对分析, 发布检查. Not for planning topics across a product line; use planning-seo-topics.
 ---
 
 # 自建博客工作流
